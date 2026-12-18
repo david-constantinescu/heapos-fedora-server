@@ -47,7 +47,7 @@ def main(argv=None):
             print("ERROR %s" % err, file=sys.stderr)
             return 1
         print("Joined the fleet as %s. The agent starts reporting within ten seconds." % sid)
-        os.system("systemctl restart heap-fleet-agent >/dev/null 2>&1 || true")
+        os.system("systemctl restart --no-block heap-fleet-agent >/dev/null 2>&1 || true")
         return 0
     if a.cmd == "password":
         p = os.path.join(os.environ.get("HEAP_FLEET_HUB_STATE", "/var/lib/heap-fleet-hub"), "admin-password")

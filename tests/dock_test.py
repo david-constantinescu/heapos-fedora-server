@@ -217,3 +217,9 @@ class NotesTest(unittest.TestCase):
         got = notes.parse_history(text)
         self.assertEqual([n["summary"] for n in got], ["New", "Old"])
         self.assertEqual(notes.parse_history("not json"), [])
+
+    def test_history_plain_text(self):
+        import notes
+        text = "Notification 2: Test one\n  App name: notify-send\n  Urgency: normal\nNotification 1: Updates installed\n  App name: HeapOS\n  Urgency: normal\n"
+        got = notes.parse_history(text)
+        self.assertEqual([(n["summary"], n["app"]) for n in got], [("Test one", "notify-send"), ("Updates installed", "HeapOS")])

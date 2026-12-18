@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+# zram swap: half the memory, compressed (zstd, else lzo), used before any disk. Keeps a 1 GB computer usable.
+description="HeapOS zram swap"
+depend() { need localmount; }
+start() {
+  modprobe zram 2>/dev/null
+  [ -e /sys/block/zram0 ] || { eend 1 "no zram in this kernel"; return 1; }
+  total=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+  echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
+  echo "$((total * 1024 / 2))" > /sys/block/zram0/disksize
+  mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
+}
+stop() { swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; return 0; }

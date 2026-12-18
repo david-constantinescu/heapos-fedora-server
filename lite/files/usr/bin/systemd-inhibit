@@ -1,0 +1,4 @@
+#!/bin/sh
+# no systemd inhibitors on Lite: just run the program
+while [ "${1#--}" != "$1" ]; do shift; done
+exec "$@"

@@ -1,0 +1,27 @@
+#!/bin/sh
+# Lite has no systemd: the few calls the HeapOS apps make, answered with elogind, OpenRC and a pid file per unit.
+# Units started by systemd-run (next to this file) keep their pid in $XDG_RUNTIME_DIR/heap-units.
+dir=${XDG_RUNTIME_DIR:-/tmp}/heap-units
+user=no
+if [ "$1" = --user ]; then user=yes; shift; fi
+case "$1" in
+  suspend) exec loginctl suspend ;;
+  reboot) exec loginctl reboot ;;
+  poweroff) exec loginctl poweroff ;;
+  is-active)
+    shift
+    if [ "$1" = --quiet ]; then shift; fi
+    unit=$1
+    [ -f "${dir:?}/$unit" ] && kill -0 "$(cat "$dir/$unit")" 2>/dev/null ;;
+  stop)
+    unit=$2
+    if [ "$user" = no ]; then exec doas rc-service "${unit%.service}" stop; fi
+    if [ -f "${dir:?}/$unit" ]; then
+      kill -INT "$(cat "$dir/$unit")" 2>/dev/null
+      : > "$dir/$unit"
+    fi
+    exit 0 ;;
+  start|reset-failed|daemon-reload) exit 0 ;;
+  is-enabled) exit 1 ;;
+  *) echo "systemctl: not on HeapOS Lite: $*" >&2; exit 1 ;;
+esac

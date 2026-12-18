@@ -1,0 +1,70 @@
+# HeapOS Lite: Alpine packages put on the image (one per line; # starts a comment).
+# Names are Alpine v3.21 main + community. build.sh fails loudly on any name the repositories do not have.
+# base and session
+alpine-base
+openrc
+eudev
+udev-init-scripts
+elogind
+polkit-elogind
+dbus
+dbus-x11
+doas
+seatd
+agetty
+chrony
+crond
+# graphics and compositor (software rendering works: pixman)
+labwc
+mesa-dri-gallium
+mesa-egl
+mesa-gbm
+mesa-gles
+xwayland
+libinput
+xkeyboard-config
+# the HeapOS apps (GTK 4, drawn with the cairo renderer)
+python3
+py3-gobject3
+py3-cairo
+gtk4.0
+libadwaita
+gtk4-layer-shell
+adwaita-icon-theme
+gtk+3.0
+font-inter
+font-dejavu
+# desktop pieces
+foot
+thunar
+mako
+swaybg
+swaylock
+swayidle
+fuzzel
+grim
+slurp
+wl-clipboard
+cliphist
+brightnessctl
+playerctl
+udiskie
+keyd
+lswt
+wlrctl
+# network, sound, bluetooth
+networkmanager
+networkmanager-wifi
+network-manager-applet
+wpa_supplicant
+pipewire
+pipewire-pulse
+wireplumber
+bluez
+# tools
+jq
+git
+openssh
+curl
+nano
+htop

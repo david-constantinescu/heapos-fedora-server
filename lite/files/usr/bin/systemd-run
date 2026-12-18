@@ -1,0 +1,15 @@
+#!/bin/sh
+# systemd-run --user --collect --quiet --unit=NAME [--property=...] PROGRAM...: start it, remember its pid under NAME
+dir=${XDG_RUNTIME_DIR:-/tmp}/heap-units
+unit=
+while :; do
+  case "$1" in
+    --unit=*) unit=${1#--unit=}; shift ;;
+    --*) shift ;;
+    *) break ;;
+  esac
+done
+[ -n "$unit" ] && [ $# -gt 0 ] || exit 2
+mkdir -p "$dir"
+"$@" >/dev/null 2>&1 &
+echo $! > "$dir/$unit"

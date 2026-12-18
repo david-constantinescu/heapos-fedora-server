@@ -31,7 +31,8 @@ current() { readlink -f /run/current-system; }
 # Build what /etc/heap says now and switch to it. Fails only if nothing was switched.
 apply() {
   local out
-  track
+  # Nix warns "Git tree is dirty" for anything staged but not committed, so commit before building
+  commit "Apply changes made in /etc/heap"
   out=$(nix build --no-link --print-out-paths "$dir#nixosConfigurations.$name.config.system.build.toplevel") || return 1
   if nixos-rebuild switch --flake "$dir#$name"; then return 0; fi
   [ "$(current)" = "$(readlink -f "$out")" ] || return 1

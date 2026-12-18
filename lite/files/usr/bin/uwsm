@@ -1,0 +1,7 @@
+#!/bin/sh
+# Lite has no uwsm (it is for systemd): the few ways the HeapOS apps call it.
+case "$1" in
+  app) shift; [ "$1" = "--" ] && shift; exec "$@" ;;
+  stop) labwc --exit 2>/dev/null || pkill -x labwc ;;
+  *) exit 2 ;;
+esac

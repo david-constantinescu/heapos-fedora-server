@@ -1,0 +1,17 @@
+#!/bin/sh
+# heap-launcher [toggle|show|hide]: the search panel. Its daemon is started on first use (there is no systemd user manager).
+call() {
+  gdbus call --session --timeout 5 --dest org.heapos.Launcher --object-path /org/heapos/Launcher \
+    --method org.gtk.Actions.Activate "$1" "@av []" "@a{sv} {}" >/dev/null 2>&1
+}
+action=${1:-toggle}
+case "$action" in
+  toggle | show | hide) ;;
+  *) echo "usage: heap-launcher [toggle|show|hide]" >&2; exit 2 ;;
+esac
+call "$action" && exit 0
+[ "$action" = hide ] && exit 0
+heap-launcher-daemon >/dev/null 2>&1 &
+for _ in 1 2 3 4 5 6 7 8; do sleep 0.5; call show && exit 0; done
+notify-send "Search could not start" "Run heap-launcher-daemon in a terminal to see why"
+exit 1

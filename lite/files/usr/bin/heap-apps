@@ -1,0 +1,4 @@
+#!/bin/sh
+# the app grid: on Lite it is the launcher (nwg-drawer is not installed); --daemon has nothing to run
+[ "${1:-}" = --daemon ] && exit 0
+exec heap-launcher show

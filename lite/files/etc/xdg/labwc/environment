@@ -1,0 +1,10 @@
+# Read by labwc at start. The cairo renderer is what lets GTK 4 run without a real graphics card.
+GSK_RENDERER=cairo
+GDK_BACKEND=wayland
+GTK_THEME=Adwaita:dark
+XCURSOR_THEME=Adwaita
+XCURSOR_SIZE=24
+XDG_CURRENT_DESKTOP=labwc:wlroots
+MOZ_ENABLE_WAYLAND=1
+HEAP_WM=labwc
+HEAP_LAYER_SHELL=/usr/lib/libgtk4-layer-shell.so.0

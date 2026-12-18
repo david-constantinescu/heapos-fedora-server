@@ -1,0 +1,5 @@
+#!/bin/sh
+# every hour: look for new packages and HeapOS files (heap update), unless updates are held
+[ -e /etc/heap/local/hold-updates ] && exit 0
+[ -e /etc/heap-live ] && exit 0
+exec /usr/bin/heap-helper update >> /var/log/heap-update.log 2>&1

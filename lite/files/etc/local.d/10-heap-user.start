@@ -1,0 +1,11 @@
+#!/bin/sh
+# the live user: no password, in the groups a desktop needs (on an installed system the installer makes the real user)
+if [ -e /etc/heap-live ] && ! id heap >/dev/null 2>&1; then
+  adduser -D -s /bin/sh heap
+  passwd -d heap >/dev/null
+  for g in video audio input seat plugdev netdev wheel; do addgroup heap "$g" 2>/dev/null; done
+  mkdir -p /etc/doas.d
+  echo 'permit nopass :wheel' > /etc/doas.d/heap.conf
+fi
+mkdir -p /etc/heap/local
+[ -e /etc/heap/packages.json ] || echo '[]' > /etc/heap/packages.json

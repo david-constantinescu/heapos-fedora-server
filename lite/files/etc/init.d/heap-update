@@ -1,0 +1,7 @@
+#!/sbin/openrc-run
+# The update timer: crond runs /etc/periodic/hourly/heap-update; this makes sure crond is up and the
+# state directory exists. Turn updates off with: touch /etc/heap/local/hold-updates
+description="HeapOS update timer"
+depend() { need crond; }
+start() { mkdir -p /etc/heap/local /var/lib/heap-update; return 0; }
+stop() { return 0; }

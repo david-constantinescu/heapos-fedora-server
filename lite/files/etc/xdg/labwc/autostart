@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run by labwc when the session starts: HeapOS's counterpart of the hyprland.start block. Each program is
+# kept alive by heap-keep (a restart after a crash, as the systemd user services did on the full editions).
+heap-keep heap-theme apply --startup &
+heap-keep mako &
+heap-keep polkit-agent &
+heap-keep heap-dock &
+heap-keep nm-applet --indicator &
+heap-keep udiskie --no-tray &
+wl-paste --watch cliphist store &
+heap-apps --daemon &
+if [ -e /etc/heap-live ]; then
+  heap-installer &
+else
+  swayidle -w timeout 300 'swaylock -f -c 1c1c1e' timeout 600 'loginctl suspend' &
+  heap-welcome --if-first-run &
+fi

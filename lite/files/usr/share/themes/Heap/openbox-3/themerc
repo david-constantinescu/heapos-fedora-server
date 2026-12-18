@@ -1,0 +1,19 @@
+# labwc theme "Heap": dark, a hairline border, rounded corners, no gradients
+border.width: 1
+window.active.border.color: #5a5a5f
+window.inactive.border.color: #3a3a3e
+window.active.title.bg.color: #2c2c2e
+window.inactive.title.bg.color: #232325
+window.active.label.text.color: #f2f2f7
+window.inactive.label.text.color: #8e8e93
+window.active.button.unpressed.image.color: #f2f2f7
+window.inactive.button.unpressed.image.color: #8e8e93
+window.label.text.justify: center
+padding.height: 6
+menu.items.bg.color: #2c2c2e
+menu.items.text.color: #f2f2f7
+menu.items.active.bg.color: #0a84ff
+menu.items.active.text.color: #ffffff
+menu.border.color: #3a3a3e
+osd.bg.color: #2c2c2e
+osd.label.text.color: #f2f2f7

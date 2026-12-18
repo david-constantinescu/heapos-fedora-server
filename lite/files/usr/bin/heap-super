@@ -1,0 +1,5 @@
+#!/bin/sh
+# heap-super: the Super key pressed and let go on its own. Opens the grid of all apps; pressed again it closes
+# what is open (the control center, a menu in the bar). On Lite the grid is the search panel's app list.
+gapplication action org.heapos.Dock close-panel 2>/dev/null || true
+heap-launcher toggle

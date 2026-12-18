@@ -1,0 +1,10 @@
+#!/bin/sh
+entries="Lock\nLog out\nRestart\nShut down"
+[ -e /etc/heap-live ] && entries="Log out\nRestart\nShut down"
+choice=$(printf "$entries" | fuzzel --dmenu --prompt 'Power  ') || exit 0
+case "$choice" in
+  Lock) swaylock -f -c 1c1c1e ;;
+  "Log out") labwc --exit ;;
+  Restart) loginctl reboot ;;
+  "Shut down") loginctl poweroff ;;
+esac

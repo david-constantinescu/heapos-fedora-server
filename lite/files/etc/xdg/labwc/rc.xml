@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<!-- HeapOS Lite: labwc's counterpart of desktop/hyprland.lua. Your own changes go in ~/.config/labwc/rc.xml (it replaces this file). -->
+<labwc_config>
+  <core>
+    <gap>0</gap>
+  </core>
+  <theme>
+    <name>Heap</name>
+    <cornerRadius>10</cornerRadius>
+    <keepBorder>yes</keepBorder>
+    <dropShadows>no</dropShadows>   <!-- shadows, blur and animations are what cost most on weak graphics -->
+    <font place="ActiveWindow"><name>Inter</name><size>10</size></font>
+    <font place="InactiveWindow"><name>Inter</name><size>10</size></font>
+  </theme>
+  <focus>
+    <followMouse>no</followMouse>   <!-- a window gets the keyboard when clicked, not when pointed at -->
+    <raiseOnFocus>yes</raiseOnFocus>
+  </focus>
+  <placement><policy>center</policy></placement>
+  <resistance><screenEdgeStrength>0</screenEdgeStrength></resistance>
+  <desktops><number>1</number></desktops>
+  <keyboard>
+    <repeatRate>25</repeatRate>
+    <repeatDelay>600</repeatDelay>
+    <default />
+    <!-- search and apps: Super+Space, Super+A; Super tapped alone shows every app -->
+    <keybind key="W-space"><action name="Execute" command="heap-launcher" /></keybind>
+    <keybind key="W-a"><action name="Execute" command="heap-launcher" /></keybind>
+    <keybind key="W-t"><action name="Execute" command="foot" /></keybind>
+    <keybind key="W-e"><action name="Execute" command="thunar" /></keybind>
+    <keybind key="W-s"><action name="Execute" command="heap-store" /></keybind>
+    <keybind key="W-comma"><action name="Execute" command="heap-settings" /></keybind>
+    <keybind key="W-l"><action name="Execute" command="swaylock -f -c 1c1c1e" /></keybind>
+    <keybind key="W-Escape"><action name="Execute" command="heap-power" /></keybind>
+    <keybind key="W-S-v"><action name="Execute" command="heap-clipboard" /></keybind>
+    <keybind key="Print"><action name="Execute" command="heap-screenshot" /></keybind>
+    <keybind key="W-S-s"><action name="Execute" command="heap-screenshot area" /></keybind>
+    <!-- as Cmd+Q: the whole app; Cmd+W: this window -->
+    <keybind key="W-q"><action name="Execute" command="gapplication action org.heapos.Dock quit-app" /></keybind>
+    <keybind key="W-w"><action name="Close" /></keybind>
+    <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="W-f"><action name="ToggleFullscreen" /></keybind>
+    <keybind key="W-v"><action name="ToggleMaximize" /></keybind>
+    <!-- switching apps as on a Mac: hold Alt or Super, press Tab, let go. ` cycles one app's windows -->
+    <keybind key="A-Tab"><action name="Execute" command="gapplication action org.heapos.Dock switch-next" /></keybind>
+    <keybind key="W-Tab"><action name="Execute" command="gapplication action org.heapos.Dock switch-next" /></keybind>
+    <keybind key="A-S-Tab"><action name="Execute" command="gapplication action org.heapos.Dock switch-prev" /></keybind>
+    <keybind key="W-S-Tab"><action name="Execute" command="gapplication action org.heapos.Dock switch-prev" /></keybind>
+    <keybind key="A-grave"><action name="Execute" command="gapplication action org.heapos.Dock switch-windows" /></keybind>
+    <keybind key="W-grave"><action name="Execute" command="gapplication action org.heapos.Dock switch-windows" /></keybind>
+    <keybind key="Super_L" onRelease="yes"><action name="Execute" command="heap-super" /></keybind>
+    <!-- keyboard keys (the Fn row of a Mac keyboard arrives as these through keyd) -->
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" /></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" /></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" /></keybind>
+    <keybind key="XF86MonBrightnessUp"><action name="Execute" command="brightnessctl set 5%+" /></keybind>
+    <keybind key="XF86MonBrightnessDown"><action name="Execute" command="brightnessctl -n set 5%-" /></keybind>
+    <keybind key="XF86KbdBrightnessUp"><action name="Execute" command="brightnessctl -d *kbd_backlight set 10%+" /></keybind>
+    <keybind key="XF86KbdBrightnessDown"><action name="Execute" command="brightnessctl -d *kbd_backlight set 10%-" /></keybind>
+    <keybind key="XF86LaunchA"><action name="Execute" command="heap-apps" /></keybind>
+    <keybind key="XF86LaunchB"><action name="Execute" command="heap-apps" /></keybind>
+    <keybind key="F13"><action name="Execute" command="heap-apps" /></keybind>
+    <keybind key="F14"><action name="Execute" command="heap-apps" /></keybind>
+    <keybind key="XF86AudioPlay"><action name="Execute" command="playerctl play-pause" /></keybind>
+    <keybind key="XF86AudioNext"><action name="Execute" command="playerctl next" /></keybind>
+    <keybind key="XF86AudioPrev"><action name="Execute" command="playerctl previous" /></keybind>
+  </keyboard>
+  <mouse>
+    <default />
+    <context name="Frame">
+      <mousebind button="W-Left" action="Drag"><action name="Move" /></mousebind>
+      <mousebind button="W-Right" action="Drag"><action name="Resize" /></mousebind>
+    </context>
+    <context name="Root"><mousebind button="Right" action="Press"><action name="ShowMenu" menu="root-menu" /></mousebind></context>
+  </mouse>
+  <libinput>
+    <device category="touchpad">
+      <naturalScroll>yes</naturalScroll>
+      <tap>yes</tap>
+      <disableWhileTyping>yes</disableWhileTyping>
+      <clickMethod>clickfinger</clickMethod>
+    </device>
+  </libinput>
+  <!-- every window opens full-size under the bar (the bar reserves its 32 px); the password window stays small -->
+  <windowRules>
+    <windowRule identifier="*" matchOnce="true"><action name="Maximize" /></windowRule>
+  </windowRules>
+</labwc_config>

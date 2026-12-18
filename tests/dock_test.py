@@ -103,6 +103,9 @@ class Status(Base):
         found = docklib.parse_wifi(" :40:WPA2:Home\n*:80:WPA2:Home\n :90::Cafe\\: free\n :10:WPA2:\n")
         self.assertEqual([(n["ssid"], n["active"], n["secure"]) for n in found],
                          [("Home", True, True), ("Cafe: free", False, False)])
+        self.assertEqual(docklib.parse_saved_wifi("Home:802-11-wireless\nvpn1:vpn\nCafe\\: free:802-11-wireless\n"),
+                         {"Home", "Cafe: free"})
+        self.assertTrue(docklib.parse_wifi(" :50:WPA2 802.1X:Uni\n")[0]["enterprise"])
         self.assertEqual(docklib.parse_devices("loopback:connected (externally):lo\nwifi:connected:Home\n"),
                          ("wifi", "Home"))
         self.assertEqual(docklib.parse_devices("wifi:disconnected:\n"), (None, ""))

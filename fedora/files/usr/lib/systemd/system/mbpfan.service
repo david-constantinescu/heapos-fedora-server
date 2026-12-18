@@ -1,0 +1,8 @@
+[Unit]
+Description=Fan control for Macs
+ConditionPathExists=/sys/devices/platform/applesmc.768
+[Service]
+ExecStart=/usr/sbin/mbpfan -f
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

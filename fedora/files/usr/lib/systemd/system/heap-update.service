@@ -1,0 +1,12 @@
+[Unit]
+Description=Install HeapOS updates
+After=network-online.target
+Wants=network-online.target
+ConditionKernelCommandLine=!rd.live.image
+[Service]
+Type=oneshot
+Environment=HOME=/root PYTHONUNBUFFERED=1 HEAP_NOTIFY_SEND=/usr/bin/notify-send
+ExecStart=/usr/bin/python3 /usr/share/heapos/apps/welcome/autoupdate.py
+StateDirectory=heap-update
+Nice=10
+IOSchedulingPriority=7

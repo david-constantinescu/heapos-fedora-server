@@ -1,0 +1,26 @@
+#!/bin/bash
+# The stick only: a passwordless "live" user, signed in on the first console, where the text installer starts.
+set -eu
+id live >/dev/null 2>&1 || useradd -m -c "Live user" -G wheel,users live
+passwd -d live >/dev/null
+echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/heap-live
+chmod 440 /etc/sudoers.d/heap-live
+echo live > /etc/heap-live
+hostnamectl set-hostname heap-installer 2>/dev/null || echo heap-installer > /etc/hostname
+mkdir -p /etc/ssh/sshd_config.d
+printf 'PasswordAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/10-heap-live.conf
+keys=/usr/share/heapos/installer/authorized_keys
+if grep -q '^ssh-' "$keys" 2>/dev/null; then
+  install -d -m 700 -o live -g live /home/live/.ssh
+  grep '^ssh-' "$keys" > /home/live/.ssh/authorized_keys
+  chown live:live /home/live/.ssh/authorized_keys
+  chmod 600 /home/live/.ssh/authorized_keys
+  restorecon -R /home/live/.ssh 2>/dev/null || true
+  systemctl --no-block start sshd
+fi
+if grep -qw heap.remote=1 /proc/cmdline; then /usr/bin/heap-remote on >/dev/null 2>&1 || true; fi
+# sign the live user in on the first console (not when an unattended install is running)
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin live --noclear %%I $TERM\n' > /etc/systemd/system/getty@tty1.service.d/autologin.conf
+systemctl daemon-reload
+systemctl restart getty@tty1.service

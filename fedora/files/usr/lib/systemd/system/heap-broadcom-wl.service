@@ -1,0 +1,8 @@
+[Unit]
+Description=Use the Broadcom wl driver on chips that need it
+Before=NetworkManager.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/heapos/broadcom-wl
+[Install]
+WantedBy=multi-user.target

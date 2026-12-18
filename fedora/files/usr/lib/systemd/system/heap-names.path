@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for installed and removed apps
+
+[Path]
+PathChanged=/usr/share/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
+
+[Install]
+WantedBy=multi-user.target

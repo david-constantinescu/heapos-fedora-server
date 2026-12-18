@@ -1,0 +1,7 @@
+[Unit]
+Description=Short app names for newly installed apps
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 5
+ExecStart=/usr/libexec/heapos/names

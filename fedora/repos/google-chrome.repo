@@ -1,0 +1,5 @@
+[google-chrome]
+name=Google Chrome (the web apps, with DRM for Apple Music)
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/$basearch
+gpgkey=https://dl.google.com/linux/linux_signing_key.pub
+gpgcheck=1

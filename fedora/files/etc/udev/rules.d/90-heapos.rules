@@ -1,0 +1,6 @@
+# the Broadcom wl driver on the chips that need it
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x14e4", ATTR{device}=="0x4311|0x4312|0x4315|0x4327|0x4328|0x4329|0x432a|0x432b|0x432c|0x432d|0x4331|0x4353|0x4357|0x4358|0x4359|0x4360|0x4365|0x43a0|0x43b1|0x4727", ATTR{driver_override}="wl", RUN+="/usr/sbin/modprobe wl"
+# offer to trust a plugged-in iPhone, for Personal Hotspot by cable
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05ac", ATTR{idProduct}=="12[9a]?", TAG+="systemd", ENV{SYSTEMD_WANTS}+="heap-iphone-pair.service"
+# keyboard backlight without a password
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", RUN+="/usr/bin/chgrp users /sys/class/leds/%k/brightness", RUN+="/usr/bin/chmod g+w /sys/class/leds/%k/brightness"

@@ -1,0 +1,5 @@
+device_config:
+  - id_label: HEAP_INSTALL
+    ignore: true
+  - id_label: HEAPEFI
+    ignore: true

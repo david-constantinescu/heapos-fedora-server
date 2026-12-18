@@ -1,0 +1,20 @@
+# The HeapOS Server edition on Fedora: no desktop. Same shape as Containerfile. See build-server.sh.
+ARG RELEASE=45
+
+FROM registry.fedoraproject.org/fedora:${RELEASE} AS bootstrap
+ARG RELEASE
+RUN dnf -y --installroot=/rootfs --use-host-config --releasever=${RELEASE} --setopt=install_weak_deps=False \
+      install fedora-release filesystem bash coreutils dnf5 rpm systemd
+
+FROM scratch AS system
+COPY --from=bootstrap /rootfs /
+COPY fedora/server/packages.txt fedora/packages-server.sh /tmp/build/
+RUN --mount=type=cache,target=/var/cache/libdnf5 /bin/bash /tmp/build/packages-server.sh
+COPY . /tmp/heapos/
+RUN /bin/bash /tmp/heapos/fedora/server-system.sh && rm -rf /tmp/heapos /tmp/build
+
+FROM registry.fedoraproject.org/fedora:${RELEASE} AS iso
+RUN dnf -y install erofs-utils xorriso dosfstools mtools
+COPY --from=system / /rootfs
+COPY fedora/make-iso.sh /make-iso.sh
+RUN /bin/sh /make-iso.sh /rootfs /out && rm -rf /rootfs

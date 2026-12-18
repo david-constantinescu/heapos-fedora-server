@@ -1,0 +1,8 @@
+[Unit]
+Description=Change the wallpaper when it is due
+PartOf=graphical-session.target
+[Timer]
+OnActiveSec=1h
+OnUnitActiveSec=1h
+[Install]
+WantedBy=graphical-session.target

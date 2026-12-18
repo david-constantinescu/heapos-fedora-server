@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+"""Give installed apps their short lower-case names and keep clutter out of the app grid."""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "/usr/share/heapos/apps/dock")
+import names  # noqa: E402
+
+hidden = ["vim", "gvim", "uuctl", "hp-uiscan", "hplip", "nm-connection-editor", "nwg-displays", "blueman-manager",
+          "org.pulseaudio.pavucontrol", "org.freedesktop.Xwayland", "nwg-drawer", "htop", "btop"]
+if not os.path.exists("/etc/heap-live"):
+    hidden.append("org.heapos.Installer")  # only the stick offers to install
+names.refresh(["/usr/share/applications", "/var/lib/flatpak/exports/share/applications"],
+              "/usr/local/share/applications", hidden)

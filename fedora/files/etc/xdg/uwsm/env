@@ -1,0 +1,2 @@
+export GSK_RENDERER=gl
+export YDOTOOL_SOCKET=/run/ydotoold/socket

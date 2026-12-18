@@ -1,0 +1,48 @@
+# Software Fedora does not ship. The community repositories (copr) may only provide the packages
+# listed for them, so they cannot replace anything else on the system.
+[copr-hyprland]
+name=Hyprland (community: sdegler/hyprland)
+baseurl=https://download.copr.fedorainfracloud.org/results/sdegler/hyprland/fedora-$releasever-$basearch/
+gpgkey=https://download.copr.fedorainfracloud.org/results/sdegler/hyprland/pubkey.gpg
+gpgcheck=1
+includepkgs=hypr*,aquamarine*,uwsm,glaze*,cliphist,satty,xdg-desktop-portal-hyprland*
+
+[copr-nwg]
+name=App grid (community: tofik/nwg-shell)
+baseurl=https://download.copr.fedorainfracloud.org/results/tofik/nwg-shell/fedora-$releasever-$basearch/
+gpgkey=https://download.copr.fedorainfracloud.org/results/tofik/nwg-shell/pubkey.gpg
+gpgcheck=1
+includepkgs=nwg-drawer,nwg-displays
+
+[copr-keyd]
+name=keyd (community: alternateved/keyd)
+baseurl=https://download.copr.fedorainfracloud.org/results/alternateved/keyd/fedora-$releasever-$basearch/
+gpgkey=https://download.copr.fedorainfracloud.org/results/alternateved/keyd/pubkey.gpg
+gpgcheck=1
+includepkgs=keyd*
+
+[copr-swayosd]
+name=Volume and brightness popups (swayosd, from its author)
+baseurl=https://download.copr.fedorainfracloud.org/results/erikreider/swayosd/fedora-$releasever-$basearch/
+gpgkey=https://download.copr.fedorainfracloud.org/results/erikreider/swayosd/pubkey.gpg
+gpgcheck=1
+includepkgs=swayosd*
+
+[mozilla]
+name=Mozilla (Firefox Developer Edition)
+baseurl=https://packages.mozilla.org/rpm/firefox
+gpgkey=https://packages.mozilla.org/rpm/firefox/signing-key.gpg
+gpgcheck=1
+includepkgs=firefox-devedition*
+
+[code]
+name=Visual Studio Code (Microsoft)
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+gpgcheck=1
+
+[claude-code]
+name=Claude Code (Anthropic)
+baseurl=https://downloads.claude.ai/claude-code/rpm/stable
+gpgkey=https://downloads.claude.ai/keys/claude-code.asc
+gpgcheck=1

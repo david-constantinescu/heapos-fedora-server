@@ -1,0 +1,5 @@
+[Unit]
+Description=Ask a connected iPhone to trust this computer
+After=usbmuxd.service
+[Service]
+ExecStart=/usr/libexec/heapos/iphone-pair

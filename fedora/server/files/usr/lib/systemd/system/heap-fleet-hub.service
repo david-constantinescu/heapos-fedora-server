@@ -1,0 +1,23 @@
+[Unit]
+Description=HeapOS fleet hub and dashboard
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/heap/hub-enabled
+
+[Service]
+Environment=HEAP_FLEET_PASSWORD_FILE=%d/hub-password HEAP_FLEET_HUB_STATE=/var/lib/heap-fleet-hub HEAP_FLEET_SELF_TOKEN_FILE=/run/heap-fleet-hub/self-token
+ExecStartPre=-/usr/bin/sh -c 'firewall-cmd --permanent --add-port=8470/tcp --add-port=8471/udp && firewall-cmd --reload'
+ExecStart=/usr/bin/heap-fleet hub --port 8470
+DynamicUser=yes
+StateDirectory=heap-fleet-hub
+RuntimeDirectory=heap-fleet-hub
+LoadCredential=hub-password:/var/lib/heap-secrets/hub-password
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

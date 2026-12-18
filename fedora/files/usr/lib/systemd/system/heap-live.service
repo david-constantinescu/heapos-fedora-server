@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare the live system
+ConditionKernelCommandLine=rd.live.image
+After=systemd-sysusers.service
+Before=greetd.service sshd.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/heapos/live-setup
+[Install]
+WantedBy=multi-user.target

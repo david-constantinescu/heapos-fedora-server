@@ -1,0 +1,9 @@
+#!/bin/bash
+if [ "${1:-}" != --daemon ] && pgrep -x nwg-drawer >/dev/null; then
+  exec nwg-drawer -open
+fi
+flags=(-r -ovl -nocats -nofs -c 6 -is 64 -spacing 18 -wm uwsm -fm nautilus -term ptyxis -s drawer.css)
+[ "${1:-}" = --daemon ] && exec nwg-drawer "${flags[@]}"
+nwg-drawer "${flags[@]}" &
+sleep 1
+exec nwg-drawer -open

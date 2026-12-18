@@ -1,0 +1,15 @@
+[Unit]
+Description=Install the apps chosen at install time
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/heap-apps-wanted
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'while IFS= read -r id; do [ -z "$id" ] || /usr/bin/heap-app install "$id" || true; done < /var/lib/heap-apps-wanted; rm -f /var/lib/heap-apps-wanted'
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# Keeps the plain (not uwsm) session out of the login screen's list; uwsm still starts it by name.
+[Desktop Entry]
+Type=Application
+Name=Hyprland
+Comment=Started through uwsm
+Exec=/usr/bin/start-hyprland
+DesktopNames=Hyprland
+NoDisplay=true

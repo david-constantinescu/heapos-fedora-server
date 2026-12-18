@@ -1,0 +1,10 @@
+#!/bin/bash
+entries=(Lock "Log out" Restart "Shut down")
+[ -e /etc/heap-live ] && entries=("Log out" Restart "Shut down") # no password to unlock with
+choice=$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu --prompt 'Power  ' --lines "${#entries[@]}") || exit 0
+case "$choice" in
+  Lock) hyprlock -c /etc/xdg/hypr/hyprlock.conf ;;
+  "Log out") uwsm stop ;;
+  Restart) systemctl reboot ;;
+  "Shut down") systemctl poweroff ;;
+esac

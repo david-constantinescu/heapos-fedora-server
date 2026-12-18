@@ -1,0 +1,13 @@
+[Unit]
+Description=Turn on the fleet parts this server was installed with
+After=local-fs.target
+Before=heap-fleet-hub.service heap-fleet-enroll.service heap-fleet-agent.service
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/heapos/fleet-apply
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Broadcom chips that only work with the wl driver (the 2012 MacBook Pro's BCM4331 among them).
+[ -e /etc/heap/no-nonfree ] && exit 0
+for dev in /sys/bus/pci/devices/*; do
+  [ "$(cat "$dev/vendor")" = 0x14e4 ] || continue
+  case "$(cat "$dev/device")" in
+    0x4311|0x4312|0x4315|0x4327|0x4328|0x4329|0x432a|0x432b|0x432c|0x432d|0x4331|0x4353|0x4357|0x4358|0x4359|0x4360|0x4365|0x43a0|0x43b1|0x4727) ;;
+    *) continue ;;
+  esac
+  echo wl > "$dev/driver_override"
+  if [ -e "$dev/driver" ] && [ "$(basename "$(readlink -f "$dev/driver")")" != wl ]; then
+    echo "${dev##*/}" > "$dev/driver/unbind"
+  fi
+  modprobe wl
+  [ -e "$dev/driver" ] || echo "${dev##*/}" > /sys/bus/pci/drivers_probe
+done

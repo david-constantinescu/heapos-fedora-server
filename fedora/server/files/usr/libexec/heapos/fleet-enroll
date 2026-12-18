@@ -1,0 +1,12 @@
+#!/bin/bash
+# Joins the fleet once: with the token the installer left behind, or on the hub itself the one the hub makes.
+set -u
+machine=/etc/heap/local/machine.json
+role=$(jq -r '.fleet.role // "none"' "$machine")
+hub=$(jq -r '.fleet.hub // ""' "$machine")
+port=$(jq -r '.fleet.hubPort // 8470' "$machine")
+if [ "$role" = hub+agent ]; then file=/run/heap-fleet-hub/self-token; hub=http://127.0.0.1:$port; else file=/var/lib/heap-secrets/enroll-token; fi
+for _ in $(seq 1 60); do [ -s "$file" ] && break; sleep 1; done
+[ -s "$file" ] || { echo "No enrolment token yet: make one in the hub's dashboard (Add a server)."; exit 0; }
+token=$(head -n1 "$file")
+if [ -n "$hub" ]; then heap-fleet enroll --hub "$hub" --token "$token"; else heap-fleet enroll --token "$token"; fi && rm -f "$file"

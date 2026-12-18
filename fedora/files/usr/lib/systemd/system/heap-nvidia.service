@@ -1,0 +1,12 @@
+[Unit]
+Description=Fetch the NVIDIA driver chosen during installation
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/heap/want-nvidia
+
+# started by the timer of the same name: a download must never hold up the boot or the first sign-in
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/heap-helper set nvidia true
+Restart=on-failure
+RestartSec=600

@@ -1,0 +1,13 @@
+[Unit]
+Description=Start the apps installed from the HeapOS marketplace
+After=network-online.target
+Wants=network-online.target
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/heap-app start-all
+
+[Install]
+WantedBy=multi-user.target

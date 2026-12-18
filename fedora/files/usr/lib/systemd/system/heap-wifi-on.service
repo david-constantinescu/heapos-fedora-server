@@ -1,0 +1,10 @@
+[Unit]
+Description=Switch Wi-Fi on at the first start
+After=systemd-rfkill.service
+Before=NetworkManager.service
+ConditionPathExists=!/var/lib/heap-wifi-on
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'rfkill unblock wifi && touch /var/lib/heap-wifi-on'
+[Install]
+WantedBy=multi-user.target

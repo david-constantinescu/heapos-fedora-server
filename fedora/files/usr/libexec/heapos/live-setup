@@ -1,0 +1,34 @@
+#!/bin/bash
+# The stick only: a passwordless "live" user who is signed in straight to the desktop, with the
+# installer open. None of this exists on an installed system.
+set -eu
+id live >/dev/null 2>&1 || useradd -m -c "Live user" -G wheel,video,audio,dialout,users live
+passwd -d live >/dev/null
+echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/heap-live
+chmod 440 /etc/sudoers.d/heap-live
+mkdir -p /etc/polkit-1/rules.d
+printf 'polkit.addRule(function(action, subject) { if (subject.user == "live") return polkit.Result.YES; });\n' \
+  > /etc/polkit-1/rules.d/49-heap-live.rules
+echo live > /etc/heap-live
+/usr/libexec/heapos/names
+# reachable from another computer as heap-installer.local; keys only, until heap-remote on
+hostnamectl set-hostname heap-installer 2>/dev/null || echo heap-installer > /etc/hostname
+mkdir -p /etc/ssh/sshd_config.d
+printf 'PasswordAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/10-heap-live.conf
+keys=/usr/share/heapos/installer/authorized_keys
+if grep -q '^ssh-' "$keys" 2>/dev/null; then
+  install -d -m 700 -o live -g live /home/live/.ssh
+  grep '^ssh-' "$keys" > /home/live/.ssh/authorized_keys
+  chown live:live /home/live/.ssh/authorized_keys
+  chmod 600 /home/live/.ssh/authorized_keys
+  restorecon -R /home/live/.ssh 2>/dev/null || true
+  systemctl --no-block start sshd
+fi
+# no screen needed: start the stick with heap.remote=1 on the boot line and the password is on the console
+if grep -qw heap.remote=1 /proc/cmdline; then /usr/bin/heap-remote on >/dev/null 2>&1 || true; fi
+cat >> /etc/greetd/config.toml <<'TOML'
+
+[initial_session]
+command = "/usr/libexec/heapos/live-session"
+user = "live"
+TOML

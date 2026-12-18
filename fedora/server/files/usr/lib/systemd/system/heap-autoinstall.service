@@ -1,0 +1,16 @@
+[Unit]
+Description=Unattended HeapOS install (only with heap.answers= on the boot line)
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+ConditionKernelCommandLine=rd.live.image
+ConditionKernelCommandLine=heap.answers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/heap-autoinstall
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

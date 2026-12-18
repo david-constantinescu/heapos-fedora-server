@@ -1,0 +1,776 @@
+{
+ "version": 1,
+ "categories": [
+  {
+   "id": "media",
+   "name": "Music and video"
+  },
+  {
+   "id": "files",
+   "name": "Files and sync"
+  },
+  {
+   "id": "network",
+   "name": "Network"
+  },
+  {
+   "id": "security",
+   "name": "Passwords and privacy"
+  },
+  {
+   "id": "monitoring",
+   "name": "Monitoring"
+  },
+  {
+   "id": "home",
+   "name": "Home"
+  },
+  {
+   "id": "development",
+   "name": "Development"
+  },
+  {
+   "id": "internet",
+   "name": "Reading and search"
+  }
+ ],
+ "apps": [
+  {
+   "id": "jellyfin",
+   "name": "Jellyfin",
+   "summary": "Stream your own films, shows and music to any screen.",
+   "category": "media",
+   "image": "docker.io/jellyfin/jellyfin:latest",
+   "ports": [
+    {
+     "host": 8096,
+     "container": 8096,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/config"
+    },
+    {
+     "name": "cache",
+     "path": "/cache"
+    },
+    {
+     "name": "media",
+     "path": "/media"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Open port 8096, create the first account, then add /media as a library. Copy files into the 'media' volume (podman volume inspect heap-jellyfin-media).",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "navidrome",
+   "name": "Navidrome",
+   "summary": "Your own music streaming server, works with many phone apps.",
+   "category": "media",
+   "image": "docker.io/deluan/navidrome:latest",
+   "ports": [
+    {
+     "host": 4533,
+     "container": 4533,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/data"
+    },
+    {
+     "name": "music",
+     "path": "/music"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Open port 4533 and create the admin account.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "audiobookshelf",
+   "name": "Audiobookshelf",
+   "summary": "Audiobooks and podcasts, with progress synced between devices.",
+   "category": "media",
+   "image": "ghcr.io/advplyr/audiobookshelf:latest",
+   "ports": [
+    {
+     "host": 13378,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/config"
+    },
+    {
+     "name": "metadata",
+     "path": "/metadata"
+    },
+    {
+     "name": "audiobooks",
+     "path": "/audiobooks"
+    },
+    {
+     "name": "podcasts",
+     "path": "/podcasts"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "transmission",
+   "name": "Transmission",
+   "summary": "Torrent downloads with a web page.",
+   "category": "media",
+   "image": "lscr.io/linuxserver/transmission:latest",
+   "ports": [
+    {
+     "host": 9091,
+     "container": 9091,
+     "proto": "tcp"
+    },
+    {
+     "host": 51413,
+     "container": 51413,
+     "proto": "tcp"
+    },
+    {
+     "host": 51413,
+     "container": 51413,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/config"
+    },
+    {
+     "name": "downloads",
+     "path": "/downloads"
+    }
+   ],
+   "env": {
+    "PUID": "0",
+    "PGID": "0"
+   },
+   "secrets": [],
+   "command": [],
+   "notes": "Web page on port 9091. It has no password until you set one in its settings: do not expose it to the internet.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "nextcloud",
+   "name": "Nextcloud",
+   "summary": "Files, calendar and contacts that you host yourself.",
+   "category": "files",
+   "image": "docker.io/library/nextcloud:apache",
+   "ports": [
+    {
+     "host": 8080,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "html",
+     "path": "/var/www/html"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Open port 8080 and create the admin account. It starts with a built-in SQLite database, fine for a household.",
+   "memory": "1g",
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "syncthing",
+   "name": "Syncthing",
+   "summary": "Keeps folders identical between your computers, with no cloud in between.",
+   "category": "files",
+   "image": "docker.io/syncthing/syncthing:latest",
+   "ports": [
+    {
+     "host": 8384,
+     "container": 8384,
+     "proto": "tcp"
+    },
+    {
+     "host": 22000,
+     "container": 22000,
+     "proto": "tcp"
+    },
+    {
+     "host": 22000,
+     "container": 22000,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/var/syncthing"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Web page on port 8384. Set a password under Actions, Settings first.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "filebrowser",
+   "name": "File Browser",
+   "summary": "Browse and share the server's files from a web page.",
+   "category": "files",
+   "image": "docker.io/filebrowser/filebrowser:latest",
+   "ports": [
+    {
+     "host": 8081,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "srv",
+     "path": "/srv"
+    },
+    {
+     "name": "database",
+     "path": "/database"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Default sign-in is admin and a password printed once in the logs: podman logs heap-app-filebrowser.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "vaultwarden",
+   "name": "Vaultwarden",
+   "summary": "Password manager server that works with the Bitwarden apps.",
+   "category": "security",
+   "image": "docker.io/vaultwarden/server:latest",
+   "ports": [
+    {
+     "host": 8222,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/data"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Browsers only allow it over https. Put it behind a reverse proxy such as the Caddy app, or Tailscale serve.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "adguardhome",
+   "name": "AdGuard Home",
+   "summary": "Blocks ads and trackers for every device on your network.",
+   "category": "network",
+   "image": "docker.io/adguard/adguardhome:latest",
+   "ports": [
+    {
+     "host": 53,
+     "container": 53,
+     "proto": "tcp"
+    },
+    {
+     "host": 53,
+     "container": 53,
+     "proto": "udp"
+    },
+    {
+     "host": 3000,
+     "container": 3000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "work",
+     "path": "/opt/adguardhome/work"
+    },
+    {
+     "name": "conf",
+     "path": "/opt/adguardhome/conf"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Finish setup on port 3000, then point your router's DNS to this server.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "caddy",
+   "name": "Caddy",
+   "summary": "Web server that gets https certificates by itself, for reverse proxying other apps.",
+   "category": "network",
+   "image": "docker.io/library/caddy:latest",
+   "ports": [
+    {
+     "host": 80,
+     "container": 80,
+     "proto": "tcp"
+    },
+    {
+     "host": 443,
+     "container": 443,
+     "proto": "tcp"
+    },
+    {
+     "host": 443,
+     "container": 443,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/data"
+    },
+    {
+     "name": "config",
+     "path": "/config"
+    },
+    {
+     "name": "site",
+     "path": "/usr/share/caddy"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "uptime-kuma",
+   "name": "Uptime Kuma",
+   "summary": "Watches your websites and services and tells you when one is down.",
+   "category": "monitoring",
+   "image": "docker.io/louislam/uptime-kuma:1",
+   "ports": [
+    {
+     "host": 3001,
+     "container": 3001,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/app/data"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Open port 3001 and create the admin account.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "grafana",
+   "name": "Grafana",
+   "summary": "Dashboards for any data you collect.",
+   "category": "monitoring",
+   "image": "docker.io/grafana/grafana-oss:latest",
+   "ports": [
+    {
+     "host": 3000,
+     "container": 3000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/var/lib/grafana"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Sign in with admin and admin, then change the password.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "ntfy",
+   "name": "ntfy",
+   "summary": "Send notifications to your phone from scripts and servers.",
+   "category": "monitoring",
+   "image": "docker.io/binwiederhier/ntfy:latest",
+   "ports": [
+    {
+     "host": 8090,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "cache",
+     "path": "/var/cache/ntfy"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [
+    "serve"
+   ],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "homeassistant",
+   "name": "Home Assistant",
+   "summary": "Control and automate lights, sensors and everything else at home.",
+   "category": "home",
+   "image": "ghcr.io/home-assistant/home-assistant:stable",
+   "ports": [],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/config"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Uses the server's network directly. Open port 8123.",
+   "memory": null,
+   "host_network": true,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "homepage",
+   "name": "Homepage",
+   "summary": "A start page with links and live status of your services.",
+   "category": "home",
+   "image": "ghcr.io/gethomepage/homepage:latest",
+   "ports": [
+    {
+     "host": 3002,
+     "container": 3000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/app/config"
+    }
+   ],
+   "env": {
+    "HOMEPAGE_ALLOWED_HOSTS": "*"
+   },
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "forgejo",
+   "name": "Forgejo",
+   "summary": "Host your own Git repositories with a web page.",
+   "category": "development",
+   "image": "codeberg.org/forgejo/forgejo:latest",
+   "ports": [
+    {
+     "host": 3003,
+     "container": 3000,
+     "proto": "tcp"
+    },
+    {
+     "host": 2222,
+     "container": 22,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/data"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Open port 3003 and finish the setup page. Git over SSH uses port 2222.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "code-server",
+   "name": "code-server",
+   "summary": "Visual Studio Code in a browser tab.",
+   "category": "development",
+   "image": "lscr.io/linuxserver/code-server:latest",
+   "ports": [
+    {
+     "host": 8443,
+     "container": 8443,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/config"
+    }
+   ],
+   "env": {},
+   "secrets": [
+    "PASSWORD"
+   ],
+   "command": [],
+   "notes": "The sign-in password was generated for you: heap-app show code-server.",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "postgres",
+   "name": "PostgreSQL",
+   "summary": "The database most apps want.",
+   "category": "development",
+   "image": "docker.io/library/postgres:17",
+   "ports": [
+    {
+     "host": 5432,
+     "container": 5432,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/var/lib/postgresql/data"
+    }
+   ],
+   "env": {},
+   "secrets": [
+    "POSTGRES_PASSWORD"
+   ],
+   "command": [],
+   "notes": "Only reachable from this server (127.0.0.1:5432). User postgres; the password: heap-app show postgres.",
+   "memory": null,
+   "host_network": false,
+   "local_only": true,
+   "caps": []
+  },
+  {
+   "id": "redis",
+   "name": "Redis",
+   "summary": "Fast in-memory store for other apps.",
+   "category": "development",
+   "image": "docker.io/library/redis:7",
+   "ports": [
+    {
+     "host": 6379,
+     "container": 6379,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/data"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "Only reachable from this server (127.0.0.1:6379).",
+   "memory": null,
+   "host_network": false,
+   "local_only": true,
+   "caps": []
+  },
+  {
+   "id": "freshrss",
+   "name": "FreshRSS",
+   "summary": "Read all your news feeds in one place.",
+   "category": "internet",
+   "image": "docker.io/freshrss/freshrss:latest",
+   "ports": [
+    {
+     "host": 8083,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/var/www/FreshRSS/data"
+    },
+    {
+     "name": "extensions",
+     "path": "/var/www/FreshRSS/extensions"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "searxng",
+   "name": "SearXNG",
+   "summary": "A search engine that asks many others and tracks nobody.",
+   "category": "internet",
+   "image": "docker.io/searxng/searxng:latest",
+   "ports": [
+    {
+     "host": 8084,
+     "container": 8080,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "config",
+     "path": "/etc/searxng"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "memos",
+   "name": "Memos",
+   "summary": "Quick notes you own, like a private microblog.",
+   "category": "internet",
+   "image": "ghcr.io/usememos/memos:stable",
+   "ports": [
+    {
+     "host": 5230,
+     "container": 5230,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    {
+     "name": "data",
+     "path": "/var/opt/memos"
+    }
+   ],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  },
+  {
+   "id": "it-tools",
+   "name": "IT Tools",
+   "summary": "A drawer of small developer utilities in the browser.",
+   "category": "development",
+   "image": "docker.io/corentinth/it-tools:latest",
+   "ports": [
+    {
+     "host": 8085,
+     "container": 80,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "env": {},
+   "secrets": [],
+   "command": [],
+   "notes": "",
+   "memory": null,
+   "host_network": false,
+   "local_only": false,
+   "caps": []
+  }
+ ]
+}

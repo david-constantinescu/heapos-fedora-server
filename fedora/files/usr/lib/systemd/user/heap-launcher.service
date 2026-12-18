@@ -1,0 +1,13 @@
+[Unit]
+Description=HeapOS search panel
+PartOf=graphical-session.target
+After=graphical-session.target
+[Service]
+Type=dbus
+BusName=org.heapos.Launcher
+ExecStart=/usr/bin/heap-launcher-daemon --daemon
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+[Install]
+WantedBy=graphical-session.target

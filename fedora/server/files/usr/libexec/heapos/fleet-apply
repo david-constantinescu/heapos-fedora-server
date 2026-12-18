@@ -1,0 +1,14 @@
+#!/bin/bash
+# Reads what the installer chose (/etc/heap/local/machine.json) and enables the matching fleet units.
+set -u
+machine=/etc/heap/local/machine.json
+role=$(jq -r '.fleet.role // "none"' "$machine" 2>/dev/null || echo none)
+rm -f /etc/heap/hub-enabled /etc/heap/agent-enabled
+case "$role" in
+  hub) touch /etc/heap/hub-enabled ;;
+  agent) touch /etc/heap/agent-enabled ;;
+  hub+agent) touch /etc/heap/hub-enabled /etc/heap/agent-enabled ;;
+esac
+systemctl enable heap-fleet-hub heap-fleet-enroll heap-fleet-agent >/dev/null 2>&1 || true
+systemctl start --no-block heap-fleet-hub heap-fleet-enroll heap-fleet-agent >/dev/null 2>&1 || true
+exit 0

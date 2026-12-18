@@ -1,0 +1,6 @@
+#!/bin/sh
+for attempt in $(seq 40); do
+  sleep 3
+  idevicepair validate && exit 0
+  idevicepair pair && exit 0
+done

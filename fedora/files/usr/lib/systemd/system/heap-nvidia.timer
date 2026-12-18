@@ -1,0 +1,9 @@
+[Unit]
+Description=Fetch the NVIDIA driver after the first start
+ConditionKernelCommandLine=!rd.live.image
+
+[Timer]
+OnBootSec=90s
+
+[Install]
+WantedBy=timers.target

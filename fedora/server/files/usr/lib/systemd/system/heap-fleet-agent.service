@@ -1,0 +1,13 @@
+[Unit]
+Description=HeapOS fleet agent
+After=network-online.target heap-fleet-enroll.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/heap-fleet/agent.json
+
+[Service]
+ExecStart=/usr/bin/heap-fleet agent
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

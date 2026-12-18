@@ -1,0 +1,8 @@
+[Unit]
+Description=HeapOS password window
+PartOf=graphical-session.target
+After=graphical-session.target
+[Service]
+Environment=GTK_THEME=adw-gtk3-dark
+ExecStart=/usr/libexec/polkit-mate-authentication-agent-1
+Restart=on-failure

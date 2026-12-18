@@ -1,0 +1,16 @@
+#!/bin/sh
+call() {
+  gdbus call --session --timeout 5 --dest org.heapos.Launcher --object-path /org/heapos/Launcher \
+    --method org.gtk.Actions.Activate "$1" "@av []" "@a{sv} {}" >/dev/null 2>&1
+}
+action=${1:-toggle}
+case "$action" in
+  toggle | show | hide) ;;
+  *) echo "usage: heap-launcher [toggle|show|hide]" >&2; exit 2 ;;
+esac
+if call "$action"; then exit 0; fi
+if [ "$action" = hide ]; then exit 0; fi
+systemctl --user reset-failed heap-launcher.service 2>/dev/null || true
+if systemctl --user start heap-launcher.service && call show; then exit 0; fi
+notify-send "Search could not start" "Details: journalctl --user -u heap-launcher"
+exit 1

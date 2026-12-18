@@ -1,0 +1,16 @@
+[Unit]
+Description=Fetch the apps that come from Flathub
+After=network-online.target
+Wants=network-online.target
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/var/lib/heap-flatpaks
+ConditionPathExists=!/etc/heap/server
+# started by the timer of the same name: a download must never hold up the boot or the first sign-in
+[Service]
+Type=oneshot
+# a download cut off by a power loss leaves pieces missing; without this every retry would fail
+ExecStartPre=-/usr/bin/flatpak repair --system
+ExecStart=/usr/bin/flatpak install --system -y --noninteractive flathub org.gnome.World.Iotas io.github.mrvladus.List com.github.flxzt.rnote
+ExecStart=/usr/bin/touch /var/lib/heap-flatpaks
+Restart=on-failure
+RestartSec=300

@@ -41,7 +41,7 @@ Terminal is `foot`, files is `thunar` (Ptyxis and Nautilus are too heavy for 512
 * `heap-apps` is the launcher, not the nwg-drawer grid; `heap-super` therefore toggles the launcher.
 * Lock screen and idle use `swaylock`/`swayidle`, not hyprlock/hypridle.
 * Control Center items that need systemd (night light and screen recording use the `systemd-run` stand-in) are unchecked.
-* Package names in `lite/packages.txt` are Alpine 3.21 names written from memory; `build.sh` checks them before building and stops on any that do not exist.
+* Package names in `lite/packages.txt` are Alpine 3.22 names written from memory; `build.sh` checks them before building and stops on any that do not exist.
 
 ## Status
 
@@ -56,3 +56,6 @@ nothing was learned about what fails at 1024 MB or 512 MB. Those numbers belong 
 
 To finish: wake david-heap, then `sh lite/build.sh x86_64 ~/lite-out` on it (needs the repository copied there), then
 `qemu-system-x86_64 -enable-kvm -m 1024 -cdrom ~/lite-out/*.iso` (and `-m 512`).
+
+Alpine 3.22 is used, not 3.21: `gtk4-layer-shell` (the bar cannot start without it) is not in 3.21. `cliphist` is only in
+Alpine edge/testing, so the clipboard history (Super+Shift+V) is missing on Lite for now; `crond` comes from busybox.

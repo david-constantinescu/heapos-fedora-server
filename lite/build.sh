@@ -27,7 +27,7 @@ mkdir -p "$out"
   [ "$missing" = 0 ] || { echo "fix packages.txt"; exit 1; }
   cd aports/scripts
   sh mkimage.sh --tag lite --outdir /out --arch '"$arch"' \
-    --repository https://dl-cdn.alpinelinux.org/alpine/v3.21/main \
-    --repository https://dl-cdn.alpinelinux.org/alpine/v3.21/community --profile heap
+    --repository https://dl-cdn.alpinelinux.org/alpine/v3.22/main \
+    --repository https://dl-cdn.alpinelinux.org/alpine/v3.22/community --profile heap
 '
 ls -l "$out"

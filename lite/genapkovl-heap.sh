@@ -11,7 +11,7 @@ cp -a /home/build/overlay/. "$tmp/"
 mkdir -p "$tmp/etc/apk"
 echo "$HOSTNAME" > "$tmp/etc/hostname"
 touch "$tmp/etc/heap-live" "$tmp/etc/heap-lite"
-printf '/media/cdrom/apks\nhttps://dl-cdn.alpinelinux.org/alpine/v3.21/main\nhttps://dl-cdn.alpinelinux.org/alpine/v3.21/community\n' > "$tmp/etc/apk/repositories"
+printf '/media/cdrom/apks\nhttps://dl-cdn.alpinelinux.org/alpine/v3.22/main\nhttps://dl-cdn.alpinelinux.org/alpine/v3.22/community\n' > "$tmp/etc/apk/repositories"
 printf 'auto lo\niface lo inet loopback\n' > "$tmp/etc/network/interfaces" 2>/dev/null || { mkdir -p "$tmp/etc/network"; printf 'auto lo\niface lo inet loopback\n' > "$tmp/etc/network/interfaces"; }
 
 # the live user logs in on the first console by itself

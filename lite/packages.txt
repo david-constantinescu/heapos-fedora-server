@@ -1,5 +1,5 @@
 # HeapOS Lite: Alpine packages put on the image (one per line; # starts a comment).
-# Names are Alpine v3.21 main + community. build.sh fails loudly on any name the repositories do not have.
+# Names are Alpine v3.22 main + community. build.sh fails loudly on any name the repositories do not have.
 # base and session
 alpine-base
 openrc
@@ -13,7 +13,6 @@ doas
 seatd
 agetty
 chrony
-crond
 # graphics and compositor (software rendering works: pixman)
 labwc
 mesa-dri-gallium
@@ -45,7 +44,6 @@ fuzzel
 grim
 slurp
 wl-clipboard
-cliphist
 brightnessctl
 playerctl
 udiskie

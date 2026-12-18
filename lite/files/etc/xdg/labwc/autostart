@@ -7,7 +7,7 @@ heap-keep polkit-agent &
 heap-keep heap-dock &
 heap-keep nm-applet --indicator &
 heap-keep udiskie --no-tray &
-wl-paste --watch cliphist store &
+command -v cliphist >/dev/null && wl-paste --watch cliphist store &
 heap-apps --daemon &
 if [ -e /etc/heap-live ]; then
   heap-installer &

@@ -228,19 +228,35 @@ rollback() {
   echo "Rolled back to ${latest##*/}. Restart the computer to use it. Your own files were not touched."
 }
 
+# A pack is a named list of programs in packs/NAME.json ("heap install ctf-pack"); the ones Fedora does not have are skipped.
+is_pack() { [[ "$1" =~ ^[a-z0-9-]+$ ]] && [ -f "$dir/packs/$1.json" ]; }
+expand_packs() { # names... -> $expanded, each pack replaced by its dnf names
+  expanded=()
+  local n p
+  for n in "$@"; do
+    if is_pack "$n"; then
+      while IFS= read -r p; do valid "$p"; expanded+=("$p"); done < <(jq -r '.dnf[]' "$dir/packs/$n.json")
+    else
+      expanded+=("$n")
+    fi
+  done
+}
+
 action=${1:-}
 [ $# -gt 0 ] && shift
 case "$action" in
   install)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
-    dnf -y install "$@" || die "Could not install $*"
+    expand_packs "$@"
+    dnf -y install --skip-unavailable "${expanded[@]}" || die "Could not install $*"
     change_list '. + $ARGS.positional | unique' "$@"
     rename_apps ;;
   remove)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
-    dnf -y remove "$@" || die "Could not remove $*"
+    expand_packs "$@"
+    dnf -y remove "${expanded[@]}" || die "Could not remove $*"
     change_list '. - $ARGS.positional' "$@"
     rename_apps ;;
   update)

@@ -1,0 +1,20 @@
+{
+  "description": "Tools for CTF competitions and the cybersecurity olympiad: web, networking, reverse engineering, binary exploitation, forensics, steganography, cryptography and password cracking, plus wordlists. About 8 GB.",
+  "nix": [
+    "nmap", "masscan", "wireshark", "wireshark-cli", "tcpdump", "netcat-openbsd", "socat", "openssl", "openvpn", "proxychains", "sshuttle", "tor",
+    "burpsuite", "zap", "mitmproxy", "sqlmap", "gobuster", "ffuf", "feroxbuster", "wfuzz", "dirb", "nikto", "whatweb", "wpscan", "sslscan", "testssl",
+    "hydra", "john", "hashcat", "hashid", "crunch", "cewl", "fcrackzip", "pdfcrack",
+    "metasploit", "enum4linux-ng", "smbmap", "nbtscan", "dnsrecon", "amass", "aircrack-ng", "bettercap",
+    "ghidra", "radare2", "cutter", "gdb", "gef", "ltrace", "strace", "checksec", "upx", "nasm", "gcc", "gnumake", "ropgadget", "one_gadget", "imhex", "jadx", "apktool",
+    "binwalk", "foremost", "sleuthkit", "testdisk", "volatility3", "exiftool", "exiv2", "steghide", "stegseek", "zbar", "pngcheck", "qpdf", "hexyl",
+    "audacity", "sonic-visualiser", "cyberchef",
+    "python3Packages.pwntools", "python3Packages.pycryptodome", "python3Packages.z3-solver", "python3Packages.requests", "python3Packages.scapy", "python3Packages.impacket",
+    "seclists", "wordlists", "rockyou",
+    "ripgrep", "jq", "tmux", "git"
+  ],
+  "dnf": [
+    "nmap", "wireshark", "tcpdump", "nmap-ncat", "socat", "openssl", "openvpn", "sqlmap", "gobuster", "nikto", "hydra", "john", "hashcat", "aircrack-ng",
+    "ghidra", "radare2", "gdb", "ltrace", "strace", "nasm", "gcc", "make", "binwalk", "foremost", "sleuthkit", "testdisk", "perl-Image-ExifTool", "steghide",
+    "zbar", "pngcheck", "qpdf", "audacity", "python3-pwntools", "python3-pycryptodomex", "python3-z3", "python3-requests", "python3-scapy", "ripgrep", "jq", "tmux", "git"
+  ]
+}

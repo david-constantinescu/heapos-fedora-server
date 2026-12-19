@@ -1,0 +1,22 @@
+#!/bin/sh
+# On the live image only: 90 s after boot (or heap.report=SECONDS on the kernel command line), print memory use, the
+# biggest processes, the session log and what is running to the serial port. For measuring Lite in QEMU.
+[ -e /etc/heap-live ] && [ -c /dev/ttyS0 ] || exit 0
+secs=$(sed -n 's/.*heap\.report=\([0-9]*\).*/\1/p' /proc/cmdline)
+secs=${secs:-90}
+(
+  sleep "$secs"
+  {
+    echo "=== HEAP-REPORT after ${secs}s"
+    free -m
+    echo "--- biggest processes (rss kB)"
+    ps -eo rss,args | sort -rn | head -15 | cut -c1-110
+    echo "--- running"
+    for p in labwc heap-dock lswt polkit-gnome keyd NetworkManager mako python3; do printf '%s: ' "$p"; pgrep -c -f "$p" || true; done
+    echo "--- session log"
+    cat /tmp/heap-session.log 2>/dev/null | tail -40
+    echo "--- dmesg errors"
+    dmesg | grep -iE "fail|error|oom|killed" | tail -15
+    echo "=== END HEAP-REPORT"
+  } > /dev/ttyS0 2>&1
+) &

@@ -9,6 +9,7 @@ arch=${1:-x86_64}
 out=${2:-$here/out}
 engine=$(command -v podman || command -v docker || { echo "podman or docker is needed" >&2; exit 1; })
 mkdir -p "$out"
+chmod 777 "$out"   # the build user inside the container (another uid under rootless podman) writes there
 "$engine" build -t heapos-lite-build -f "$here/Containerfile" "$here"
 "$engine" run --rm --privileged -v "$repo":/src:ro -v "$out":/out heapos-lite-build sh -eu -c '
   cd /home/build

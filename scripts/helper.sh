@@ -49,7 +49,7 @@ restore() { # file-in-saved destination
 keys=${HEAP_KEYS:-/var/lib/heap-update}
 repo=${HEAP_REPO:-}
 [ -n "$repo" ] || { [ -f "$keys/repo" ] && repo=$(<"$keys/repo"); } || true
-code=(apps assets desktop docs hosts installer lib modules scripts flake.nix README.md)
+code=(apps assets desktop docs hosts installer lib modules packs scripts flake.nix README.md)
 
 fetch_code() {
   if [ -z "$repo" ] || [ ! -f "$keys/id_ed25519" ]; then
@@ -88,7 +88,26 @@ change_list() { # jq-filter message names...
   jq "$filter" --args "$@" < "$saved/list" > "$saved/new"
   cp "$saved/new" "$list"
   apply || { restore list "$list"; exit 1; }
-  commit "$message $*"
+  commit "$message ${label:-$*}"
+}
+
+# A pack is a named list of programs in packs/NAME.json ("heap install ctf-pack"). Programs a pack names that this
+# release of HeapOS does not have are skipped, so one retired package never blocks the rest.
+is_pack() { [[ "$1" =~ ^[a-z0-9-]+$ ]] && [ -f "$dir/packs/$1.json" ]; }
+expand_packs() { # names... -> names with each pack replaced by what is in it (checked), in $expanded
+  expanded=()
+  local n p
+  for n in "$@"; do
+    if is_pack "$n"; then
+      echo "$n: adding its programs..."
+      while IFS= read -r p; do
+        valid "$p"
+        if nix eval --raw --inputs-from "$dir" "nixpkgs#$p.name" >/dev/null 2>&1; then expanded+=("$p"); else echo "  skipping $p: not in this release"; fi
+      done < <(jq -r '.nix[]' "$dir/packs/$n.json")
+    else
+      expanded+=("$n")
+    fi
+  done
 }
 
 action=${1:-}
@@ -100,13 +119,17 @@ case "$action" in
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do
       valid "$pkg"
-      nix eval --raw --inputs-from "$dir" "nixpkgs#$pkg.name" >/dev/null 2>&1 || die "No package called $pkg" 2
+      is_pack "$pkg" || nix eval --raw --inputs-from "$dir" "nixpkgs#$pkg.name" >/dev/null 2>&1 || die "No package called $pkg" 2
     done
-    change_list '. + $ARGS.positional | unique' Install "$@" ;;
+    label=$*
+    expand_packs "$@"
+    change_list '. + $ARGS.positional | unique' Install "${expanded[@]}" ;;
   remove)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
-    change_list '. - $ARGS.positional' Remove "$@" ;;
+    label=$*
+    expand_packs "$@"
+    change_list '. - $ARGS.positional' Remove "${expanded[@]}" ;;
   update)
     # Check for updates: the apps. Programs on NixOS come with the system itself, so only the Flatpak
     # apps are brought up to date here; "upgrade" brings the rest.

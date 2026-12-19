@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run by labwc when the session starts: HeapOS's counterpart of the hyprland.start block. Each program is
 # kept alive by heap-keep (a restart after a crash, as the systemd user services did on the full editions).
+exec >> /tmp/heap-session.log 2>&1
 heap-keep heap-theme apply --startup &
 heap-keep mako &
 heap-keep polkit-agent &

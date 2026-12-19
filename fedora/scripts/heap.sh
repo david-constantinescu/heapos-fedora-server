@@ -9,6 +9,7 @@ case "${1:-help}" in
   ssh) shift; sudo heap-helper ssh "$@" ;;
   search) dnf search "${2:?usage: heap search WORD}" ;;
   info) dnf info "${2:?}" ;;
+  packs) for f in /etc/heap/packs/*.json; do [ -f "$f" ] && printf '%s: %s\n' "$(basename "$f" .json)" "$(jq -r .description "$f")"; done ;;
   list) jq -r '.[]' /etc/heap/packages.json ;;
-  *) echo "heap install|remove|search|info|list|update|upgrade|rebuild|rollback|set|connect|ssh" ;;
+  *) echo "heap install|remove|search|info|list|packs|update|upgrade|rebuild|rollback|set|connect|ssh" ;;
 esac

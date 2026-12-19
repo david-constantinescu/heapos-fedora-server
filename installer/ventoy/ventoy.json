@@ -1,0 +1,66 @@
+{
+  "control": [
+    {
+      "VTOY_DEFAULT_SEARCH_ROOT": "/HeapOS/x86_64"
+    },
+    {
+      "VTOY_FILT_DOT_UNDERSCORE_FILE": "1"
+    }
+  ],
+  "control_aa64": [
+    {
+      "VTOY_DEFAULT_SEARCH_ROOT": "/HeapOS/arm64"
+    },
+    {
+      "VTOY_FILT_DOT_UNDERSCORE_FILE": "1"
+    }
+  ],
+  "theme": {
+    "file": "/ventoy/theme/heapos/theme.txt",
+    "gfxmode": "1280x800,1024x768,auto",
+    "display_mode": "GUI",
+    "ventoy_left": "3%",
+    "ventoy_top": "96%",
+    "ventoy_color": "#a0a0a8",
+    "fonts": [
+      "/ventoy/theme/heapos/regular.pf2",
+      "/ventoy/theme/heapos/bold.pf2",
+      "/ventoy/theme/heapos/title.pf2",
+      "/ventoy/theme/heapos/small.pf2"
+    ]
+  },
+  "menu_alias": [
+    {
+      "image": "/HeapOS/x86_64/heapos-nixos-desktop.iso",
+      "alias": "HeapOS Desktop  (NixOS)"
+    },
+    {
+      "image": "/HeapOS/x86_64/heapos-nixos-server.iso",
+      "alias": "HeapOS Server  (NixOS)"
+    },
+    {
+      "image": "/HeapOS/x86_64/heapos-fedora-desktop.iso",
+      "alias": "HeapOS Desktop  (Fedora)"
+    },
+    {
+      "image": "/HeapOS/x86_64/heapos-fedora-server.iso",
+      "alias": "HeapOS Server  (Fedora)"
+    },
+    {
+      "image": "/HeapOS/x86_64/heapos-lite.iso",
+      "alias": "HeapOS Lite  (Alpine)"
+    },
+    {
+      "image": "/HeapOS/arm64/heapos-nixos-desktop-arm64.iso",
+      "alias": "HeapOS Desktop  (NixOS, ARM computers and VMs)"
+    },
+    {
+      "image": "/HeapOS/arm64/heapos-fedora-desktop-arm64.iso",
+      "alias": "HeapOS Desktop  (Fedora, ARM computers and VMs)"
+    },
+    {
+      "image": "/HeapOS/arm64/nixos-apple-silicon-installer.iso",
+      "alias": "Apple Silicon M1/M2 Mac: plain NixOS installer (text)"
+    }
+  ]
+}

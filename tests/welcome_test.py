@@ -122,7 +122,7 @@ class Changes(Temp):
 class Shortcuts(unittest.TestCase):
     """The guide must show what desktop/hyprland.lua really binds."""
 
-    NAMES = {"SPACE": "Space", "comma": ",", "Escape": "Esc", "TAB": "Tab", "grave": "`",
+    NAMES = {"SPACE": "Space", "CTRL": "Ctrl", "comma": ",", "Escape": "Esc", "TAB": "Tab", "grave": "`",
              "mouse:272": "Left drag", "mouse:273": "Right drag"}
 
     def setUp(self):
@@ -148,7 +148,10 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(switcher, {("Tab",), ("Shift", "Tab"), ("`",)})
         listed = set(self.listed())
         same_as_space = ("Super", "A")
-        described = {("Fn", "F1 to F12"), ("Alt", "Tab"), ("Alt", "`")}
+        # Super+1..9 are bound in a loop
+        self.assertIn('run(m .. " + " .. i, dock("open-number " .. i))', self.lua)
+        described = {("Fn", "F1 to F12"), ("Alt", "Tab"), ("Alt", "`"), ("Super", "1 to 9"),
+                     ("Ctrl", "W")}  # Ctrl+W is the apps' own key
         self.assertEqual(bound - {same_as_space}, listed - described)
         self.assertIn(same_as_space, bound)
         self.assertIn('"ALT + F4"', self.lua)

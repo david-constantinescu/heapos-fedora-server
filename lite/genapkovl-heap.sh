@@ -17,10 +17,11 @@ printf 'auto lo\niface lo inet loopback\n' > "$tmp/etc/network/interfaces" 2>/de
 # the live user logs in on the first console by itself
 sed 's|^tty1::.*|tty1::respawn:/sbin/agetty --autologin heap --noclear tty1 linux|' /etc/inittab > "$tmp/etc/inittab"
 
-for s in devfs dmesg mdev; do rc_add "$s" sysinit; done
-for s in udev udev-trigger udev-settle; do rc_add "$s" sysinit; done 2>/dev/null
+# the packages (the live system installs what "world" lists from the apks on the medium before it starts)
+grep -v '^#' /home/build/packages.txt > "$tmp/etc/apk/world"
+for s in devfs dmesg modloop udev udev-trigger udev-settle; do rc_add "$s" sysinit; done
 for s in modules sysctl hostname bootmisc swclock syslog; do rc_add "$s" boot; done
-for s in dbus elogind seatd polkit networkmanager chronyd crond keyd bluetooth heap-zram local heap-update; do rc_add "$s" default; done
+for s in dbus elogind seatd polkit networkmanager chronyd crond keyd heap-zram local heap-update; do rc_add "$s" default; done
 for s in mount-ro killprocs savecache; do rc_add "$s" shutdown; done
 
 tar -c -C "$tmp" . | gzip -9n > "$HOSTNAME.apkovl.tar.gz"

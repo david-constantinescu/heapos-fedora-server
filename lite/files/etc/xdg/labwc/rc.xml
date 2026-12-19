@@ -37,7 +37,17 @@
     <keybind key="W-S-s"><action name="Execute" command="heap-screenshot area" /></keybind>
     <!-- as Cmd+Q: the whole app; Cmd+W: this window -->
     <keybind key="W-q"><action name="Execute" command="gapplication action org.heapos.Dock quit-app" /></keybind>
+    <keybind key="C-q"><action name="Execute" command="gapplication action org.heapos.Dock quit-app" /></keybind>
     <keybind key="W-w"><action name="Close" /></keybind>
+    <keybind key="W-1"><action name="Execute" command="gapplication action org.heapos.Dock open-number 1" /></keybind>
+    <keybind key="W-2"><action name="Execute" command="gapplication action org.heapos.Dock open-number 2" /></keybind>
+    <keybind key="W-3"><action name="Execute" command="gapplication action org.heapos.Dock open-number 3" /></keybind>
+    <keybind key="W-4"><action name="Execute" command="gapplication action org.heapos.Dock open-number 4" /></keybind>
+    <keybind key="W-5"><action name="Execute" command="gapplication action org.heapos.Dock open-number 5" /></keybind>
+    <keybind key="W-6"><action name="Execute" command="gapplication action org.heapos.Dock open-number 6" /></keybind>
+    <keybind key="W-7"><action name="Execute" command="gapplication action org.heapos.Dock open-number 7" /></keybind>
+    <keybind key="W-8"><action name="Execute" command="gapplication action org.heapos.Dock open-number 8" /></keybind>
+    <keybind key="W-9"><action name="Execute" command="gapplication action org.heapos.Dock open-number 9" /></keybind>
     <keybind key="A-F4"><action name="Close" /></keybind>
     <keybind key="W-f"><action name="ToggleFullscreen" /></keybind>
     <keybind key="W-v"><action name="ToggleMaximize" /></keybind>

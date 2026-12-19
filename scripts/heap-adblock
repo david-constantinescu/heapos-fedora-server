@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""heap-adblock: blocks advertising, tracking and malware names for the whole computer.
+
+NetworkManager runs dnsmasq as this computer's DNS (modules/adblock.nix, or conf.d on Fedora and Lite); this writes
+the list of names dnsmasq answers with "no such name" (HaGeZi's lists, refreshed daily). Off means an empty file, and
+DNS stays what the network gives. Everything except "status" needs root (Settings asks with pkexec).
+
+  heap-adblock status | on | off | update | level light|normal|strict
+  heap-adblock allow NAME | unallow NAME | block NAME | unblock NAME
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+STATE = os.environ.get("HEAP_ADBLOCK_STATE", "/var/lib/heap-adblock")
+CONF = os.environ.get("HEAP_ADBLOCK_CONF", "/etc/NetworkManager/dnsmasq.d/heap-adblock.conf")
+SOURCE = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/%s.txt"
+LEVELS = {"light": "light", "normal": "pro", "strict": "pro.plus"}
+# only lines of exactly this shape are taken from a downloaded list, so it can never add other dnsmasq settings
+RULE = re.compile(r"^local=/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/$")
+NAME = re.compile(r"^(?=.{1,253}$)[a-z0-9_-]+(\.[a-z0-9_-]+)+$")
+STALE = 20 * 3600
+
+
+def path(name):
+    return os.path.join(STATE, name)
+
+
+def settings():
+    values = {"enabled": True, "level": "normal", "allow": [], "block": []}
+    try:
+        with open(path("settings.json"), encoding="utf-8") as handle:
+            values.update(json.load(handle))
+    except (OSError, ValueError):
+        pass
+    return values
+
+
+def write(target, text):
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target + ".new", "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(target + ".new", 0o644)
+    os.replace(target + ".new", target)
+
+
+def listed(text):
+    return [m.group(1) for m in (RULE.match(line.strip()) for line in text.splitlines()) if m]
+
+
+def downloaded():
+    try:
+        with open(path("list.txt"), encoding="utf-8") as handle:
+            return listed(handle.read())
+    except OSError:
+        return []
+
+
+def covers(allowed, name):
+    return name == allowed or name.endswith("." + allowed)
+
+
+def rules(values, names):
+    """The dnsmasq file for these settings and this downloaded list."""
+    if not values["enabled"]:
+        return "# Ad blocking is switched off.\n"
+    allow = [a for a in values["allow"] if NAME.match(a)]
+    wanted = [n for n in list(names) + [b for b in values["block"] if NAME.match(b)]
+              if not any(covers(a, n) for a in allow)]
+    # an allowed name below a blocked one goes to the network's DNS again
+    lines = ["server=/%s/#" % a for a in allow]
+    # tells Firefox to use this computer's DNS rather than its own encrypted one
+    lines.append("local=/use-application-dns.net/")
+    lines += ["local=/%s/" % n for n in dict.fromkeys(wanted)]
+    return "\n".join(lines) + "\n"
+
+
+def apply(values):
+    text = rules(values, downloaded())
+    try:
+        with open(CONF, encoding="utf-8") as handle:
+            if handle.read() == text:
+                return
+    except OSError:
+        pass
+    write(CONF, text)
+    if not os.environ.get("HEAP_ADBLOCK_NO_RELOAD"):
+        subprocess.run(["nmcli", "general", "reload", "dns-full"], check=False, capture_output=True)
+
+
+def fetch(level, tries=7, wait=10):
+    for attempt in range(1, tries + 1):
+        try:
+            with urllib.request.urlopen(SOURCE % LEVELS[level], timeout=60) as reply:
+                return reply.read().decode("utf-8", "replace")
+        except OSError:
+            # right after start-up, or while the network service restarts, names do not resolve for a moment
+            if attempt == tries:
+                raise
+            time.sleep(wait)
+
+
+def update(values, if_stale=False, fetch=fetch):
+    mark = path("list.level")
+    try:
+        fresh = time.time() - os.path.getmtime(path("list.txt")) < STALE and open(mark).read().strip() == values["level"]
+    except OSError:
+        fresh = False
+    if if_stale and fresh:
+        return
+    text = fetch(values["level"])
+    if len(listed(text)) < 1000:
+        raise ValueError("the downloaded list is not complete")
+    write(path("list.txt"), text)
+    write(mark, values["level"] + "\n")
+
+
+def status():
+    values = settings()
+    try:
+        values["updated"] = int(os.path.getmtime(path("list.txt")))
+    except OSError:
+        values["updated"] = 0
+    values["count"] = len(downloaded())
+    return values
+
+
+def main(argv):
+    if argv == ["status"]:
+        print(json.dumps(status()))
+        return 0
+    values = settings()
+    command, args = (argv[0], argv[1:]) if argv else ("", [])
+    refresh = False
+    if command in ("on", "off") and not args:
+        values["enabled"] = command == "on"
+        refresh = command == "on" and not downloaded()
+    elif command == "level" and len(args) == 1 and args[0] in LEVELS:
+        values["level"] = args[0]
+        refresh = True
+    elif command in ("allow", "block", "unallow", "unblock") and len(args) == 1 and NAME.match(args[0].lower()):
+        key = command.removeprefix("un")
+        entries = [e for e in values[key] if e != args[0].lower()]
+        values[key] = entries if command.startswith("un") else sorted(entries + [args[0].lower()])
+    elif command == "update" and args in ([], ["--if-stale"]):
+        refresh = True
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    write(path("settings.json"), json.dumps(values, indent=2) + "\n")
+    failed = 0
+    if refresh and values["enabled"]:
+        try:
+            update(values, if_stale="--if-stale" in args)
+        except (OSError, ValueError) as error:
+            print("Could not get the block list: %s" % error, file=sys.stderr)
+            failed = 1
+    apply(values)
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

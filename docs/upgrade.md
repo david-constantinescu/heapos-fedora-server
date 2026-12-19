@@ -13,7 +13,7 @@ users, disks, boot loader, network set-up and SSH stay as they are. There are fo
 ## Run it
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/david-constantinescu/cache/main/scripts/upgrade.sh | sudo bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/david-constantinescu/heap/main/scripts/upgrade.sh | sudo bash -s -- --dry-run
 ```
 
 `--dry-run` only checks and tells you what would happen. Leave it out to do the upgrade. The script works out the

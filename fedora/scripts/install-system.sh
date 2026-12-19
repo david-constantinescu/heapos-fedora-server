@@ -145,6 +145,14 @@ configure_system() {
   if [ "$ssh" = true ]; then in_target systemctl -q enable sshd; else in_target systemctl -q disable sshd || true; fi
   if [ "$auto_update" != true ]; then in_target systemctl -q disable heap-update.timer; fi
 
+  # the live image carries the everyday apps, so that installing needs no network; take them out unless asked for
+  if [ "$config" != heap-server ] && [ "${extras:-false}" != true ]; then
+    say "Leaving out the everyday apps..."
+    # shellcheck disable=SC2046
+    in_target dnf -y -q --disablerepo='*' remove $(cat "$mnt/usr/share/heapos/extras.json" | jq -r '.[]') >/dev/null ||
+      echo "Some everyday apps could not be removed; the Store can remove them."
+  fi
+
   if [ "$nonfree" != true ]; then
     : > "$mnt/etc/heap/no-nonfree"
     in_target dnf -y -q --disablerepo='*' remove broadcom-wl akmod-wl 'kmod-wl*' discord >/dev/null
@@ -155,6 +163,11 @@ configure_system() {
 
   if [ "$config" = heap-server ]; then
     : > "$mnt/etc/heap/server"
+    # a server keeps the ordinary resolver: the ad blocker's parts leave with the desktop
+    rm -f "$mnt/etc/NetworkManager/conf.d/20-heap-dns.conf" "$mnt/etc/tmpfiles.d/heap-dns.conf"
+    in_target systemctl -q unmask systemd-resolved
+    in_target systemctl -q enable systemd-resolved
+    in_target systemctl -q disable heap-adblock.timer || true
     say "Removing the desktop for the server edition..."
     # shellcheck disable=SC2046
     in_target dnf -y -q --disablerepo='*' remove $(cat "$mnt/usr/share/heapos/desktop-packages.txt") >/dev/null
@@ -184,9 +197,11 @@ install_boot() {
   in_target grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1
   printf 'search --no-floppy --fs-uuid --set=dev %s\nset prefix=($dev)/grub2\nexport $dev\nconfigfile $prefix/grub.cfg\n' \
     "$(blkid -s UUID -o value "$boot_part")" > "$mnt/boot/efi/EFI/fedora/grub.cfg"
-  [ -f "$mnt/boot/efi/EFI/BOOT/BOOTX64.EFI" ] || die "The start-up files are missing."
-  # Macs and most computers also find EFI/BOOT/BOOTX64.EFI by themselves
-  in_target efibootmgr -q -c -d "$disk" -p 1 -l '\EFI\fedora\shimx64.efi' -L HeapOS >/dev/null 2>&1 || true
+  local efiarch=x64 EFIARCH=X64
+  [ "$(uname -m)" != aarch64 ] || { efiarch=aa64; EFIARCH=AA64; }
+  [ -f "$mnt/boot/efi/EFI/BOOT/BOOT$EFIARCH.EFI" ] || die "The start-up files are missing."
+  # Macs and most computers also find EFI/BOOT/BOOT*.EFI by themselves
+  in_target efibootmgr -q -c -d "$disk" -p 1 -l "\\EFI\\fedora\\shim$efiarch.efi" -L HeapOS >/dev/null 2>&1 || true
 }
 
 install_system() {

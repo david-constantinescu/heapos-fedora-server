@@ -16,5 +16,10 @@
     "nmap", "wireshark", "tcpdump", "nmap-ncat", "socat", "openssl", "openvpn", "sqlmap", "gobuster", "nikto", "hydra", "john", "hashcat", "aircrack-ng",
     "ghidra", "radare2", "gdb", "ltrace", "strace", "nasm", "gcc", "make", "binwalk", "foremost", "sleuthkit", "testdisk", "perl-Image-ExifTool", "steghide",
     "zbar", "pngcheck", "qpdf", "audacity", "python3-pwntools", "python3-pycryptodomex", "python3-z3", "python3-requests", "python3-scapy", "ripgrep", "jq", "tmux", "git"
+  ],
+  "apk": [
+    "nmap", "masscan", "wireshark", "tshark", "tcpdump", "netcat-openbsd", "socat", "openssl", "openvpn", "proxychains-ng", "tor", "mitmproxy", "sslscan", "nikto", "ffuf",
+    "hydra", "john", "aircrack-ng", "dnsrecon", "nbtscan", "radare2", "cutter", "gdb", "ltrace", "strace", "upx", "nasm", "gcc", "make", "musl-dev", "binutils", "imhex", "z3",
+    "sleuthkit", "testdisk", "exiftool", "exiv2", "zbar", "qpdf", "hexyl", "audacity", "python3", "py3-pip", "py3-pycryptodome", "py3-z3", "py3-requests", "ripgrep", "jq", "tmux", "git"
   ]
 }

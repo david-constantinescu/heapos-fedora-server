@@ -4,9 +4,12 @@ button-layout=':'
 [org/gnome/desktop/interface]
 icon-theme='HeapOS'
 clock-format='12h'
+cursor-size=18
 
 [org/gtk/settings/file-chooser]
 clock-format='12h'
+cursor-size=18
 
 [org/gtk/gtk4/settings/file-chooser]
 clock-format='12h'
+cursor-size=18

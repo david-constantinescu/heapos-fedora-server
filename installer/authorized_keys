@@ -1,1 +1,2 @@
-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKOQgBWcI2zpfesS53M7LR7jJ+0hrtAsR5anzSA6TPiE claude-mac-to-david-heap
+# Public keys (one "ssh-..." line each) that may log in to the stick and to what it installs.
+# Keep this file empty in anything you publish: whoever installs that image would let you into their computer.

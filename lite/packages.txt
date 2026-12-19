@@ -7,6 +7,9 @@ eudev
 udev-init-scripts
 elogind
 polkit-elogind
+polkit-gnome
+gsettings-desktop-schemas
+dconf
 dbus
 dbus-x11
 doas
@@ -57,4 +60,8 @@ jq
 openssh-client
 curl
 nano
-htop
+btop
+# browser, ad blocking and Apple web apps
+firefox
+dnsmasq
+webkit2gtk-6.0

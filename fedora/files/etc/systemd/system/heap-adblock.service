@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the ad blocker's list
+After=NetworkManager.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+Restart=on-failure
+RestartSec=120
+ExecStart=/usr/bin/heap-adblock update --if-stale

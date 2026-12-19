@@ -32,6 +32,7 @@ Installs HeapOS and ERASES the chosen drive. Anything not given is asked for.
   --luks-file FILE       disk passphrase (with --encrypt); deleted after reading
   --accent '#RRGGBB'
   --nvidia | --no-nvidia
+  --extras | --no-extras   everyday apps: video player, PDF viewer, clock, camera... (default: no)
   --nonfree | --no-nonfree   drivers and firmware that are not free software (default: yes)
   --auto-login | --no-auto-login
   --auto-update | --no-auto-update
@@ -61,7 +62,7 @@ step() { current=$2; say "STEP $1/$total $2"; }
 
 config="" disk="" username="" full_name="" password_file="" host_name=""
 timezone="" locale="" keyboard="" encrypt="" luks_file="" accent=""
-nvidia="" auto_login="" auto_update="" nonfree=""
+nvidia="" auto_login="" auto_update="" nonfree="" extras=""
 ssh="" ssh_password="" key_files=() key_lines=()
 yes=0 mode=install password="" passphrase="" work="" installing=0 disk_id=""
 answers="" answers_sha="" password_hash="" network_json=null fleet_json=null apps_json='[]' after_install="" hub_password="" fleet_token=""
@@ -92,6 +93,8 @@ parse_args() {
       --no-encrypt) encrypt=false ;;
       --nvidia) nvidia=true ;;
       --no-nvidia) nvidia=false ;;
+      --extras) extras=true ;;
+      --no-extras) extras=false ;;
       --nonfree) nonfree=true ;;
       --no-nonfree) nonfree=false ;;
       --auto-login) auto_login=true ;;
@@ -129,7 +132,7 @@ disk_filter='
         contents: ([$all[] | .fstype // empty] | unique),
         heap: any($all[]; (.partlabel // "") | startswith("disk-main-")),
         installer: any($all[];
-          .path == $boot or .label == $iso
+          .path == $boot or .label == $iso or .label == "VTOYEFI"
           or (.fstype == "iso9660" and ((.label // "") | startswith("nixos-")))
           or any(.mountpoints[]?; . == "/iso" or . == "/run/initramfs/live")),
         busy: any($all[]; any(.mountpoints[]?; . != null)),
@@ -236,6 +239,8 @@ apply_defaults() {
   [ -n "$auto_update" ] || auto_update=true
   [ -n "$nvidia" ] || nvidia=false
   [ -n "$nonfree" ] || nonfree=true
+  [ -n "$extras" ] || extras=false
+  [ "$config" != heap-server ] || extras=false
   [ -n "$auto_login" ] || auto_login=false
   if [ "$config" = heap-server ]; then auto_login=false; nvidia=false; fi
   # remote access: the keys that may log in decide the defaults
@@ -282,12 +287,12 @@ machine_json() {
   jq -n --arg user "$username" --arg fullName "$full_name" --arg hostName "$host_name" \
     --arg disk "$disk_id" --arg timeZone "$timezone" --arg locale "$locale" --arg keyboard "$keyboard" \
     --arg accent "$accent" --argjson encrypt "$encrypt" --argjson autoLogin "$auto_login" \
-    --argjson autoUpdate "$auto_update" --argjson nvidia "$nvidia" --argjson nonfree "$nonfree" --argjson sshKeys "$(ssh_keys)" \
+    --argjson autoUpdate "$auto_update" --argjson nvidia "$nvidia" --argjson nonfree "$nonfree" --argjson extras "${extras:-false}" --argjson sshKeys "$(ssh_keys)" \
     --argjson ssh "$ssh" --argjson sshPassword "$ssh_password" \
     --argjson fleet "$(jq -c 'if . == null then {role: "none"} else {role: .role, hub: (.hub // ""), hubPort: (.hub_port // 8470)} end' <<<"$fleet_json")" \
     '{fleet: $fleet, ssh: $ssh, sshPassword: $sshPassword, user: $user, fullName: $fullName, hostName: $hostName, disk: $disk, encrypt: $encrypt,
       timeZone: $timeZone, locale: $locale, keyboard: $keyboard, autoLogin: $autoLogin,
-      autoUpdate: $autoUpdate, nvidia: $nvidia, nonfree: $nonfree, accent: $accent, sshKeys: $sshKeys}'
+      autoUpdate: $autoUpdate, nvidia: $nvidia, nonfree: $nonfree, extras: $extras, accent: $accent, sshKeys: $sshKeys}'
 }
 
 # local/hardware.nix: the detected hardware and the choices that follow from it.
@@ -299,7 +304,7 @@ let m = builtins.fromJSON (builtins.readFile ./machine.json); in {
   imports = [ ./hardware-scan.nix ];
   # What was chosen for this computer.
   heap.disk = lib.mkForce m.disk;
-  heap.autoLogin = lib.mkForce (m.autoLogin or false);
+  heap.autoLogin = lib.mkOverride 900 (m.autoLogin or false);
   # The passphrase of an encrypted disk is typed at start-up: load the keyboard layout early, and
   # for layouts other than US use the text prompt, because the start-up picture may assume US.
   console.earlySetup = lib.mkIf (m.encrypt or false) true;
@@ -585,6 +590,7 @@ install_system() {
   machine_json > "$work/local/machine.json"
   nixos-generate-config --no-filesystems --show-hardware-config > "$work/local/hardware-scan.nix"
   hardware_module > "$work/local/hardware.nix"
+  if [ -f "$work/lib/local-configuration.nix" ]; then cp "$work/lib/local-configuration.nix" "$work/local/configuration.nix"; fi   # the file to edit by hand
   git -C "$work" init -q -b main
   commit_work "Install HeapOS"
 

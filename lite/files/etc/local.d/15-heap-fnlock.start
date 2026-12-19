@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lenovo laptops: F1 to F12 are ordinary keys and Fn gives brightness and volume, as on the other computers
+for f in /sys/bus/platform/devices/VPC2004:*/fn_lock; do [ -w "$f" ] && echo 1 > "$f"; done; true

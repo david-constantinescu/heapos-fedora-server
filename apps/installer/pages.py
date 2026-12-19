@@ -628,10 +628,13 @@ class Options(Page):
         self.remote = Adw.SwitchRow(
             title="Remote access (SSH)",
             subtitle="Log in from another computer. Keys made for this stick are used; with none, your password.")
-        for row in (self.updates, self.login, self.nonfree, self.nvidia, self.remote):
+        self.extras = Adw.SwitchRow(
+            title="Everyday apps",
+            subtitle="Video player, PDF and picture viewers, clock, camera, calculator, notes, mail and more.")
+        for row in (self.extras, self.updates, self.login, self.nonfree, self.nvidia, self.remote):
             general.add(row)
 
-        for row in (self.encrypt, self.updates, self.login, self.nonfree, self.nvidia, self.remote):
+        for row in (self.encrypt, self.extras, self.updates, self.login, self.nonfree, self.nvidia, self.remote):
             row.connect("notify::active", lambda _r, _p: self.read())
         for row in (self.phrase, self.phrase_again):
             row.connect("changed", lambda _r: self.read())
@@ -647,6 +650,8 @@ class Options(Page):
         c = self.choices
         self.filling = True
         self.encrypt.set_active(c.encrypt)
+        self.extras.set_active(c.extras)
+        self.extras.set_visible(c.desktop)
         self.updates.set_active(c.auto_update)
         self.login.set_active(c.auto_login)
         self.nvidia.set_active(c.nvidia)
@@ -662,6 +667,7 @@ class Options(Page):
             return
         c = self.choices
         c.encrypt = self.encrypt.get_active()
+        c.extras = self.extras.get_active()
         c.auto_update = self.updates.get_active()
         c.auto_login = self.login.get_active()
         c.nvidia = self.nvidia.get_active()

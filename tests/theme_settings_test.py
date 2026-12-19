@@ -29,9 +29,9 @@ class Pages(unittest.TestCase):
             tree = ast.parse(handle.read())
         mapping = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                        and node.targets[0].id == "PAGE_TYPES")
-        # the older pages are listed in pages.py, the rest in pages_more.py: from options.py, and these three
+        # the older pages are listed in pages.py, the rest in pages_more.py: from options.py, and these four
         listed = [key.value for key in mapping.keys] + [name for name, *_ in options.PAGES] + [
-            "storage", "defaults"]
+            "storage", "defaults", "adblock"]
         self.assertEqual(sorted(set(listed)), sorted(page[0] for page in settingslib.PAGES))
         self.assertEqual(len(listed), len(set(listed)), "a page is listed twice")
 

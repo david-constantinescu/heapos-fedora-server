@@ -1,7 +1,11 @@
 #!/bin/sh
 # heap-keep PROGRAM [ARGS]: run it, and again a second after it ends (until the session does).
 # "polkit-agent" is the password window.
-[ "$1" = polkit-agent ] && set -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+if [ "$1" = polkit-agent ]; then
+  for agent in /usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1; do
+    [ -x "$agent" ] && set -- "$agent" && break
+  done
+fi
 while :; do
   "$@"
   sleep 1

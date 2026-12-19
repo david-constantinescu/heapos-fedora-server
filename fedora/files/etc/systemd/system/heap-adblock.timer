@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the ad blocker's list
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=6h
+
+[Install]
+WantedBy=timers.target

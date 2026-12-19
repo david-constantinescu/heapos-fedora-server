@@ -25,7 +25,10 @@ SHORTCUTS = [
         (["Super", "Shift", "V"], "Clipboard history"),
     ]),
     ("Windows", [
+        (["Super", "1 to 9"], "Go to that app on the dock; press again for its next window"),
         (["Super", "Q"], "Quit the app: all its windows close, as Cmd + Q"),
+        (["Ctrl", "Q"], "Quit the app too, whichever app it is"),
+        (["Ctrl", "W"], "Close the tab, or the window when the app has no tabs"),
         (["Super", "W"], "Close this window (Alt + F4 does the same)"),
         (["Super", "F"], "Full screen (Fn + F does the same)"),
         (["Super", "V"], "Switch between floating and tiled"),

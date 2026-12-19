@@ -77,6 +77,33 @@ connect() { # [git@github.com:OWNER/NAME.git]
   cat "$keys/id_ed25519.pub"
 }
 
+# The apps HeapOS comes with are not in packages.json: uninstalling one notes it in local/removed.json.
+shipped=${HEAP_PREINSTALLED:-/etc/heapos/preinstalled.json}
+[ -r "$shipped" ] || shipped=$dir/modules/preinstalled.json
+preinstalled() { jq -e --arg n "$1" 'index($n) != null' "$shipped" >/dev/null 2>&1; }
+removed=$dir/local/removed.json
+# the filters are jq, not shell
+# shellcheck disable=SC2016
+change_preinstalled() { # install|remove message names...
+  local how=$1 message=$2 filter='. + $ARGS.positional | unique'
+  shift 2
+  [ "$how" = install ] && filter='. - $ARGS.positional'
+  [ -f "$removed" ] || echo '[]' > "$removed"
+  cp "$removed" "$saved/removed"
+  jq "$filter" --args "$@" < "$saved/removed" > "$removed"
+  apply || { restore removed "$removed"; exit 1; }
+  commit "$message $*"
+}
+# splits $expanded into apps HeapOS comes with ($own) and the others ($expanded)
+split_own() {
+  local p rest=()
+  own=()
+  for p in ${expanded[@]+"${expanded[@]}"}; do
+    if preinstalled "$p"; then own+=("$p"); else rest+=("$p"); fi
+  done
+  expanded=(${rest[@]+"${rest[@]}"})
+}
+
 valid() { [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || die "Not a package name: $1" 2; }
 
 # the filters passed to change_list are jq, not shell
@@ -123,13 +150,17 @@ case "$action" in
     done
     label=$*
     expand_packs "$@"
-    change_list '. + $ARGS.positional | unique' Install "${expanded[@]}" ;;
+    split_own
+    [ ${#own[@]} -eq 0 ] || change_preinstalled install Install "${own[@]}"
+    [ ${#expanded[@]} -eq 0 ] || change_list '. + $ARGS.positional | unique' Install "${expanded[@]}" ;;
   remove)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
     label=$*
     expand_packs "$@"
-    change_list '. - $ARGS.positional' Remove "${expanded[@]}" ;;
+    split_own
+    [ ${#own[@]} -eq 0 ] || change_preinstalled remove Remove "${own[@]}"
+    [ ${#expanded[@]} -eq 0 ] || change_list '. - $ARGS.positional' Remove "${expanded[@]}" ;;
   update)
     # Check for updates: the apps. Programs on NixOS come with the system itself, so only the Flatpak
     # apps are brought up to date here; "upgrade" brings the rest.
@@ -170,6 +201,7 @@ case "$action" in
   connect)
     connect "${2:-}" ;;
   rebuild)
+    [ -e "$dir/local/configuration.nix" ] || cp "$dir/lib/local-configuration.nix" "$dir/local/configuration.nix"
     apply || exit 1
     commit "Rebuild" ;;
   rollback)

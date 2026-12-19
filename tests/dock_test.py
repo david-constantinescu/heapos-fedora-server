@@ -88,6 +88,9 @@ class Windows(Base):
         self.assertEqual(docklib.next_window(windows), "0x2")
         self.assertIsNone(docklib.next_window(windows[:1]))
         self.assertEqual(docklib.step(0, -1, 3), 2)
+        self.assertEqual(docklib.numbered(["a", "b"], 2), "b")
+        self.assertIsNone(docklib.numbered(["a", "b"], 3))
+        self.assertIsNone(docklib.numbered([], 1))
 
 class Words(unittest.TestCase):
     def test_times_and_scrolling(self):

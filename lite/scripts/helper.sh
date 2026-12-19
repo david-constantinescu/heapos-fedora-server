@@ -20,17 +20,43 @@ change_list() { # jq-filter names...
   printf '%s\n' "$new" > "$list"
 }
 
+# A pack (/etc/heap/packs/NAME.json) stands for a list of programs; the ones this Alpine release does not have are skipped,
+# so one retired package never blocks the rest.
+is_pack() { case "$1" in ''|*[!a-z0-9-]*) return 1 ;; esac; [ -f "$dir/packs/$1.json" ]; }
+expand_packs() { # names... -> names with each pack replaced by what is in it (checked), in $expanded
+  expanded=
+  for n in "$@"; do
+    if is_pack "$n"; then
+      echo "$n: adding its programs..."
+      for p in $(jq -r '.apk[]' "$dir/packs/$n.json"); do
+        valid "$p"
+        if [ -n "$(apk search -q -e "$p" 2>/dev/null)" ]; then expanded="$expanded $p"; else echo "  skipping $p: not in this release"; fi
+      done
+    else
+      expanded="$expanded $n"
+    fi
+  done
+}
+
 action=${1:-}
 [ $# -gt 0 ] && shift
 case "$action" in
   install)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
+    expand_packs "$@"
+    # shellcheck disable=SC2086
+    set -- $expanded
+    [ $# -ge 1 ] || die "Nothing to install."
     apk add --no-progress "$@" || die "Could not install $*"
     change_list '. + $ARGS.positional | unique' "$@" ;;
   remove)
     [ $# -ge 1 ] || usage
     for pkg in "$@"; do valid "$pkg"; done
+    expand_packs "$@"
+    # shellcheck disable=SC2086
+    set -- $expanded
+    [ $# -ge 1 ] || die "Nothing to remove."
     apk del --no-progress "$@" || die "Could not remove $*"
     change_list '. - $ARGS.positional' "$@" ;;
   update)

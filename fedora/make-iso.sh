@@ -2,6 +2,7 @@
 # make-iso.sh ROOT OUTPUT-FOLDER: pack the built system into a bootable UEFI ISO.
 set -eu
 root=$1 out=$2 work=$(mktemp -d)
+case "$(uname -m)" in aarch64) efiarch=aa64 ;; *) efiarch=x64 ;; esac
 label=HEAP_INSTALL   # the installer refuses to erase a drive with this label
 mkdir -p "$work/iso/LiveOS" "$work/iso/images/pxeboot" "$work/iso/EFI/BOOT" "$out"
 
@@ -18,9 +19,9 @@ rm -rf "$root"/var/log/*.log "$root"/var/cache/dnf "$root"/var/cache/libdnf5
 rm -rf "$root"/tmp/* "$root"/var/tmp/*   # what installing left behind
 
 efi=$root/boot/efi/EFI
-cp "$efi/fedora/shimx64.efi" "$work/iso/EFI/BOOT/BOOTX64.EFI"
-cp "$efi/fedora/gcdx64.efi" "$work/iso/EFI/BOOT/grubx64.efi"
-cp "$efi/fedora/mmx64.efi" "$work/iso/EFI/BOOT/mmx64.efi"
+cp "$efi/fedora/shim$efiarch.efi" "$work/iso/EFI/BOOT/BOOT$(echo $efiarch | tr a-z A-Z).EFI"
+cp "$efi/fedora/gcd$efiarch.efi" "$work/iso/EFI/BOOT/grub$efiarch.efi"
+cp "$efi/fedora/mm$efiarch.efi" "$work/iso/EFI/BOOT/mm$efiarch.efi"
 cat > "$work/iso/EFI/BOOT/grub.cfg" <<GRUB
 set default=0
 set timeout=3
@@ -50,6 +51,6 @@ mcopy -s -i "$work/efi.img" "$work/iso/EFI" ::/
 xorriso -as mkisofs -iso-level 3 -V "$label" -J -joliet-long -r -partition_offset 16 \
   -append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B "$work/efi.img" -appended_part_as_gpt \
   -eltorito-alt-boot -e --interval:appended_partition_2:all:: -no-emul-boot \
-  -o "$out/heapos-fedora-x86_64.iso" "$work/iso"
-( cd "$out" && sha256sum heapos-fedora-x86_64.iso > heapos-fedora-x86_64.iso.sha256 )
+  -o "$out/heapos-fedora-$(uname -m).iso" "$work/iso"
+( cd "$out" && sha256sum heapos-fedora-$(uname -m).iso > heapos-fedora-$(uname -m).iso.sha256 )
 rm -rf "$work"

@@ -6,7 +6,7 @@
 #   NixOS desktop                                   ->  HeapOS Desktop (NixOS)
 #   NixOS server                                    ->  HeapOS Server (NixOS)
 #
-#   curl -fsSL https://raw.githubusercontent.com/david-constantinescu/cache/main/scripts/upgrade.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/david-constantinescu/heap/main/scripts/upgrade.sh | sudo bash
 #   sudo ./scripts/upgrade.sh [--edition desktop|server] [--dry-run] [--yes] [--source FOLDER] [more options, see below]
 #
 # It works out the distribution and edition (override the edition with --edition), fetches the matching HeapOS

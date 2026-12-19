@@ -47,7 +47,7 @@ class CatalogTest(unittest.TestCase):
         for app in CATALOG.apps:
             self.assertTrue(app.name and app.summary and app.icon, app.id)
             self.assertIn(app.category, categories, app.id)
-            self.assertTrue(app.nix or app.flathub or app.website, app.id)
+            self.assertTrue(app.nix or app.flathub or app.website or app.web, app.id)
             if app.flathub:
                 self.assertRegex(app.flathub, flatpak.APP_ID)
             if app.nix:

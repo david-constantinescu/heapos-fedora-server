@@ -372,7 +372,7 @@ class Choices:
     """What the user picked. Passwords are never written to the saved state."""
 
     SAVED = ["config", "disk", "user", "full_name", "hostname", "timezone", "locale", "keyboard",
-             "accent", "encrypt", "auto_login", "auto_update", "nvidia", "nonfree", "ssh"]
+             "accent", "encrypt", "auto_login", "auto_update", "nvidia", "nonfree", "ssh", "extras"]
 
     def __init__(self):
         self.config = DESKTOP
@@ -389,6 +389,7 @@ class Choices:
         self.auto_update = True
         self.nvidia = False
         self.nonfree = True
+        self.extras = False
         self.ssh = None             # None: what the engine would do (on for a server or if the stick has keys)
         self.password = ""
         self.passphrase = ""
@@ -432,6 +433,7 @@ class Choices:
             flag("nvidia", self.desktop and self.nvidia),
             flag("nonfree", self.nonfree),
             flag("ssh", self.remote),
+            flag("extras", self.desktop and self.extras),
             "--yes",
         ]
         if self.encrypt:
@@ -458,6 +460,7 @@ class Choices:
         ]
         if self.desktop:
             rows += [
+                ("Everyday apps", yes_no(self.extras)),
                 ("Accent colour", dict(ACCENTS).get(self.accent, self.accent)),
                 ("Sign in automatically", yes_no(self.auto_login)),
                 ("NVIDIA driver", yes_no(self.nvidia)),

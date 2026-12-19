@@ -11,7 +11,7 @@ engine=$(command -v podman || command -v docker || { echo "podman or docker is n
 mkdir -p "$out"
 chmod 777 "$out"   # the build user inside the container (another uid under rootless podman) writes there
 "$engine" build -t heapos-lite-build -f "$here/Containerfile" "$here"
-"$engine" run --rm --privileged -v "$repo":/src:ro -v "$out":/out heapos-lite-build sh -eu -c '
+"$engine" run --rm --privileged --cpus "${HEAP_CPUS:-2.5}" -v "$repo":/src:ro -v "$out":/out heapos-lite-build sh -eu -c '
   cd /home/build
   # HeapOS files, laid over the image by the apkovl
   rm -rf overlay && mkdir overlay

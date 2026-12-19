@@ -14,6 +14,7 @@ import options  # noqa: E402
 
 # (key, title, page title, page, keywords)
 OLDER = [
+    ("adblock", "Block ads and trackers", "Ad Blocker", "adblock", ("ad blocker", "adblock", "ads", "tracking", "malware", "dns")),
     ("wallpaper", "Wallpaper", "Appearance", "appearance", ("background", "picture", "desktop picture")),
     ("accent", "Accent colour", "Appearance", "appearance", ("color", "highlight", "blue", "theme colour")),
     ("dark-mode", "Dark or light appearance", "Appearance", "appearance", ("dark mode", "night", "light mode")),

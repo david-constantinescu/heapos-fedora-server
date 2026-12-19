@@ -12,7 +12,7 @@ secs=${secs:-90}
     echo "--- biggest processes (rss kB)"
     ps -eo rss,args | sort -rn | head -15 | cut -c1-110
     echo "--- running"
-    for p in labwc heap-dock lswt polkit-gnome keyd NetworkManager mako python3; do printf '%s: ' "$p"; pgrep -c -f "$p" || true; done
+    for p in labwc heap-dock lswt polkit-gnome keyd NetworkManager mako python3; do printf '%s: ' "$p"; pgrep -f "$p" | wc -l; done
     echo "--- session log"
     cat /tmp/heap-session.log 2>/dev/null | tail -40
     echo "--- dmesg errors"

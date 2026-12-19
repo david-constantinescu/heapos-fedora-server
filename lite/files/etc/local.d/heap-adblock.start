@@ -1,0 +1,3 @@
+#!/bin/sh
+# once the network has had time to connect
+( sleep 90; heap-adblock update --if-stale ) >/dev/null 2>&1 &

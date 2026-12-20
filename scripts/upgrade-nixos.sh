@@ -13,7 +13,8 @@
 #   --yes       do not ask
 #
 # To go back: pick the previous entry in the boot menu, or run   nixos-rebuild switch --rollback
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; echo "ERROR upgrade-nixos.sh stopped at line $LINENO (exit code $rc): $BASH_COMMAND" >&2' ERR
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 dir=/etc/heap
@@ -39,6 +40,7 @@ done
 nix_() { nix --extra-experimental-features 'nix-command flakes' "$@"; }
 
 # ---- is this the right kind of computer? ------------------------------------------------------
+say "Checking this computer"
 [ "$(id -u)" = 0 ] || die "Run this as root: sudo $0"
 [ -e /etc/NIXOS ] || die "This is not NixOS. (On Fedora, use scripts/upgrade.sh: it picks the right way.)"
 [ "$(uname -m)" = x86_64 ] || die "HeapOS is only built for 64-bit PCs (x86_64)."
@@ -81,9 +83,9 @@ full_name=$(getent passwd "$user" | cut -d: -f5 | cut -d, -f1)
 timezone=$(timedatectl show -p Timezone --value 2>/dev/null || true)
 [ -n "$timezone" ] || timezone=UTC
 locale=$( (. /etc/locale.conf 2>/dev/null && echo "${LANG:-}") || true)
-[ -n "$locale" ] || locale=$(grep -h 'i18n.defaultLocale' /etc/nixos/*.nix 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/' | head -1)
+[ -n "$locale" ] || locale=$(grep -h 'i18n.defaultLocale' /etc/nixos/*.nix 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/' | head -1 || true)
 [ -n "$locale" ] || locale=en_US.UTF-8
-keyboard=$(localectl status 2>/dev/null | awk -F': *' '/X11 Layout/ {print $2}' | cut -d, -f1)
+keyboard=$(localectl status 2>/dev/null | awk -F': *' '/X11 Layout/ {print $2}' | cut -d, -f1 || true)
 [ -n "$keyboard" ] && [ "$keyboard" != n/a ] || keyboard=us
 ssh=false
 systemctl is-active --quiet sshd 2>/dev/null && ssh=true
@@ -113,7 +115,7 @@ cleanup_failed() {
   if [ "$created" = 1 ]; then rm -rf "$dir"; [ -d "$dir.before-upgrade" ] && mv "$dir.before-upgrade" "$dir"; fi
   return 0
 }
-trap 'cleanup_failed' ERR
+trap 'echo "ERROR upgrade-nixos.sh stopped at line $LINENO: $BASH_COMMAND" >&2; cleanup_failed' ERR
 
 target=$dir
 if [ "$dry" = 1 ]; then target=$(mktemp -d /tmp/heap-upgrade.XXXXXX); fi

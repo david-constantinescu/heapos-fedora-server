@@ -14,7 +14,8 @@
 #
 # Files this replaces are first copied to /var/lib/heap-upgrade/backup. To go back, remove the HeapOS
 # packages and files listed in /var/lib/heap-upgrade/ (see "heap-upgrade-undo.txt").
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; echo "ERROR upgrade-fedora.sh stopped at line $LINENO (exit code $rc): $BASH_COMMAND" >&2' ERR
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 state=/var/lib/heap-upgrade
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
 done
 
 # ---- is this the right kind of computer? ------------------------------------------------------
+say "Checking this computer"
 [ "$(id -u)" = 0 ] || die "Run this as root: sudo $0"
 . /etc/os-release
 [ "${ID:-}" = fedora ] || die "This is not Fedora. (On NixOS, use scripts/upgrade.sh: it picks the right way.)"
@@ -59,18 +61,20 @@ esac
 [ -z "$hub" ] || [ -n "$token" ] || die "--fleet-hub needs --fleet-token."
 
 release=$(rpm -E %fedora)
-build_release=$(sed -n 's/^ARG RELEASE=//p' "$here/fedora/Containerfile" 2>/dev/null | head -1)
+# the server download has only Containerfile.server
+build_release=$(cat "$here"/fedora/Containerfile* 2>/dev/null | sed -n 's/^ARG RELEASE=//p' | head -1 || true)
 if [ -n "$build_release" ] && [ "$release" != "$build_release" ]; then
   say "NOTE this is Fedora $release; HeapOS is built and tested on Fedora $build_release."
 fi
 avail_kb=$(df --output=avail -k /usr | tail -1)
 need_gb=$([ "$edition" = desktop ] && echo 12 || echo 4)
 [ "$avail_kb" -gt $((need_gb * 1000000)) ] || die "Less than $need_gb GB are free on /usr."
+say "Fedora $release, $((avail_kb / 1000000)) GB free; checking the internet connection"
 timeout 8 curl -fsI https://mirrors.fedoraproject.org >/dev/null 2>&1 || die "There is no internet connection."
 
 section() { sed -n "/^\[$1\]/,/^\[/p" "$packages" | grep -vE '^(\[|#|$)'; }
 # parts of the boot set-up that this computer already has its own of
-skip='^(dracut-live|dracut-config-generic|grub2-.*|shim-x64|efibootmgr|kernel-devel|systemd-pam)$'
+skip='^(dracut-live|dracut-config-generic|grub2-.*|shim-x64|efibootmgr|kernel-devel|systemd-pam|firewalld|systemd-resolved)$'
 list=()
 for s in $sections; do while IFS= read -r p; do [[ "$p" =~ $skip ]] || list+=("$p"); done < <(section "$s"); done
 
@@ -98,6 +102,8 @@ mkdir -p "$state/backup"
 exec 9>/run/lock/heap-upgrade.lock
 flock -n 9 || die "Another upgrade is running."
 log=$state/upgrade.log
+exec > >(tee -a "$log") 2>&1   # everything shown is also kept
+say "Logging to $log"
 echo "started $(date -Is) edition=$edition release=$release" >> "$log"
 
 # ---- 1. what this will overwrite, kept ---------------------------------------------------------
@@ -121,7 +127,7 @@ systemctl list-unit-files --state=enabled --no-legend | awk '{print $1}' > "$sta
 say "Adding the RPM Fusion repositories"
 if ! rpm -q rpmfusion-free-release >/dev/null 2>&1; then
   dnf -y install "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$release.noarch.rpm" \
-                 "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$release.noarch.rpm" >>"$log" 2>&1 \
+                 "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$release.noarch.rpm" \
     || die "Could not add RPM Fusion (see $log)."
 fi
 if [ "$edition" = desktop ]; then
@@ -132,7 +138,7 @@ if [ "$edition" = desktop ]; then
 fi
 say "Installing packages (this is the long part)"
 # tuned-ppd would take the place of power-profiles-daemon, whose command the control center uses
-dnf -y install --skip-unavailable --exclude=tuned-ppd "${list[@]}" 2>&1 | tee -a "$log" | tail -n 25 \
+dnf -y install --skip-unavailable --exclude=tuned-ppd "${list[@]}"  \
   || die "Installing the packages failed. Nothing of HeapOS is active yet. See $log."
 mkdir -p /usr/share/heapos
 if [ "$edition" = desktop ]; then section desktop > /usr/share/heapos/desktop-packages.txt; fi
@@ -141,11 +147,11 @@ if [ "$edition" = desktop ]; then section desktop > /usr/share/heapos/desktop-pa
 if [ "$edition" = desktop ]; then
   if ! command -v regreet >/dev/null 2>&1; then
     say "Installing the login screen (ReGreet)"
-    if ! dnf -y install regreet >>"$log" 2>&1; then
+    if ! dnf -y install regreet; then
       work=$(mktemp -d /tmp/heap-regreet.XXXXXX)
-      dnf -y install git cargo rust gcc make gtk4-devel >>"$log" 2>&1
+      dnf -y install git cargo rust gcc make gtk4-devel
       git clone -q --depth 1 --branch 0.5.0 https://github.com/rharish101/ReGreet "$work/regreet"
-      (cd "$work/regreet" && cargo build --release --locked -j "$(nproc)" >>"$log" 2>&1)
+      (cd "$work/regreet" && cargo build --release --locked -j "$(nproc)")
       install -m755 "$work/regreet/target/release/regreet" /usr/bin/regreet
       rm -rf "$work"
     fi
@@ -153,15 +159,15 @@ if [ "$edition" = desktop ]; then
   if grep -qi apple /sys/class/dmi/id/sys_vendor 2>/dev/null && ! command -v mbpfan >/dev/null 2>&1; then
     say "Installing fan control for this Mac (mbpfan)"
     work=$(mktemp -d /tmp/heap-mbpfan.XXXXXX)
-    dnf -y install git gcc make >>"$log" 2>&1
+    dnf -y install git gcc make
     git clone -q --depth 1 --branch v2.4.0 https://github.com/linux-on-mac/mbpfan "$work/mbpfan"
-    make -C "$work/mbpfan" >>"$log" 2>&1
+    make -C "$work/mbpfan"
     install -m755 "$work/mbpfan/bin/mbpfan" /usr/sbin/mbpfan
     [ -f /etc/mbpfan.conf ] || install -m644 "$work/mbpfan/mbpfan.conf" /etc/mbpfan.conf
     rm -rf "$work"
   fi
   command -v regreet >/dev/null || die "The login screen could not be installed (see $log). Nothing of HeapOS is active yet."
-  if command -v npm >/dev/null 2>&1; then npm install -g opencode-ai >>"$log" 2>&1 || true; fi
+  if command -v npm >/dev/null 2>&1; then npm install -g opencode-ai || true; fi
   flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 fi
 
@@ -182,19 +188,20 @@ enable() { # unit...: only the ones that exist
   local u
   for u in "$@"; do
     if systemctl list-unit-files "$u" --no-legend 2>/dev/null | grep -q .; then
-      systemctl enable "$u" >>"$log" 2>&1 && enabled+=("$u") || say "NOTE could not enable $u"
+      say "Enabling $u"
+      systemctl enable "$u" && enabled+=("$u") || say "NOTE could not enable $u"
     fi
   done
 }
 # Network, name lookup, the firewall and SSH are left exactly as this computer has them.
 if [ "$edition" = desktop ]; then
-  for dm in gdm sddm lightdm lxdm; do systemctl disable "$dm" >>"$log" 2>&1 || true; done
-  systemctl enable --force greetd >>"$log" 2>&1 && enabled+=(greetd)
+  for dm in gdm sddm lightdm lxdm; do systemctl disable "$dm" || true; done
+  systemctl enable --force greetd && enabled+=(greetd)
   enable bluetooth keyd cups avahi-daemon tailscaled fstrim.timer power-profiles-daemon akmods heap-broadcom-wl heap-wifi-on \
     heap-update.timer heap-flatpaks.timer heap-names.path heap-nvidia.timer ydotool
   grep -qi apple /sys/class/dmi/id/sys_vendor 2>/dev/null && enable mbpfan
-  systemctl set-default graphical.target >>"$log" 2>&1
-  systemctl --global enable heap-launcher.service heap-wallpaper.timer >>"$log" 2>&1 || true
+  systemctl set-default graphical.target
+  systemctl --global enable heap-launcher.service heap-wallpaper.timer || true
 else
   enable chronyd avahi-daemon tailscaled fstrim.timer heap-update.timer heap-fleet-apply heap-apps heap-apps-install
 fi

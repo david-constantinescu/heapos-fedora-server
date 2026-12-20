@@ -14,7 +14,9 @@
 #   Fedora: fedora/scripts/upgrade-fedora.sh    options: --dry-run --yes --fleet-hub URL --fleet-token TOKEN
 #   NixOS:  scripts/upgrade-nixos.sh            options: --dry-run --yes --now --user NAME
 # Use --dry-run first: it only checks what would happen.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; echo "ERROR upgrade.sh stopped at line $LINENO (exit code $rc): $BASH_COMMAND" >&2' ERR
+say() { echo ">> $*"; }
 
 owner=${HEAP_UPGRADE_OWNER:-david-constantinescu}
 source_dir="" edition=""
@@ -31,6 +33,7 @@ done
 die() { echo "ERROR $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "Run this as root: curl ... | sudo bash   (or sudo $0)"
 . /etc/os-release
+say "This computer: ${PRETTY_NAME:-unknown}, $(uname -m)"
 case "${ID:-}" in
   fedora) family=fedora ;;
   nixos) family=nix ;;
@@ -41,6 +44,7 @@ if [ -z "$edition" ]; then
   args+=(--edition "$edition")
 fi
 case "$edition" in desktop | server) ;; *) die "--edition is desktop or server." ;; esac
+say "Edition: $edition"
 
 if [ -z "$source_dir" ]; then
   here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." 2>/dev/null && pwd || true)
@@ -56,6 +60,7 @@ if [ -z "$source_dir" ]; then
   curl -fsSL "https://github.com/$owner/$repo/archive/refs/heads/main.tar.gz" | tar -xz -C "$work" --strip-components=1 \
     || die "Could not download $repo. Is this computer online?"
   source_dir=$work
+  say "Downloaded"
 fi
 
 if [ "$family" = fedora ]; then
@@ -66,5 +71,7 @@ fi
 [ -f "$script" ] || die "These HeapOS files do not contain the upgrade for $family. ($script)"
 # when this script itself came through a pipe, questions are answered on the keyboard
 if [ ! -t 0 ] && [ -r /dev/tty ] && : < /dev/tty 2>/dev/null; then exec_in=/dev/tty; else exec_in=/dev/stdin; fi
+say "Starting ${script##*/} ${args[*]}"
 if bash "$script" "${args[@]}" < "$exec_in"; then rc=0; else rc=$?; fi
+[ "$rc" = 0 ] || echo "ERROR the upgrade ended with exit code $rc (see the lines above)." >&2
 exit "$rc"

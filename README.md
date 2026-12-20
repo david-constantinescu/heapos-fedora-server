@@ -1,7 +1,14 @@
 # HeapOS: Fedora server
 
-Text-only Fedora server with a fleet hub and agents, container apps and answers-file installs. Build with `cd fedora && ./build-server.sh` (needs Docker). New: the image has never been built or booted, so expect to fix things.
+A text-only Fedora server that installs from one answers file, runs container apps and reports to a fleet dashboard.
 
-Part of HeapOS, which ships as four editions (NixOS or Fedora, desktop or server). Source of all four together: https://github.com/david-constantinescu/heap
+**[Website](https://os.soft-hoarders.com)** · **[Download](https://os.soft-hoarders.com/download)** · **[Server documentation](https://os.soft-hoarders.com/docs/server-install)**
 
-Site and docs: see the `docs/` folder and https://os.soft-hoarders.com when it is live.
+![The HeapOS fleet dashboard](https://os.soft-hoarders.com/img/fleet.jpg)
+
+This is an early release: try it on a spare machine first. The installer erases the disk you choose.
+
+To build the installer yourself: `cd fedora && ./build-server.sh` (needs Docker)
+
+HeapOS also comes as desktop and NixOS editions, plus Lite for old computers. All the source is in [david-constantinescu/heap](https://github.com/david-constantinescu/heap).
+

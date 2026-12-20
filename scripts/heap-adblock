@@ -31,7 +31,7 @@ def path(name):
 
 
 def settings():
-    values = {"enabled": True, "level": "normal", "allow": [], "block": []}
+    values = {"enabled": True, "level": "strict", "allow": [], "block": []}
     try:
         with open(path("settings.json"), encoding="utf-8") as handle:
             values.update(json.load(handle))

@@ -12,3 +12,7 @@ To build the installer yourself: `cd fedora && ./build-server.sh` (needs Docker)
 
 HeapOS also comes as desktop and NixOS editions, plus Lite for old computers. All the source is in [david-constantinescu/heap](https://github.com/david-constantinescu/heap).
 
+
+## Licence
+
+HeapOS is free software under the [GNU General Public License v3.0](LICENSE). Third-party software, drivers and pictures that come with it keep their own licences.

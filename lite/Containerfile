@@ -1,6 +1,6 @@
 # The place HeapOS Lite's ISO is built: an Alpine with the image tools. Run through build.sh (needs --privileged).
 FROM alpine:3.22
-RUN apk add --no-cache alpine-sdk alpine-conf apk-tools xorriso squashfs-tools mtools dosfstools \
+RUN apk add --no-cache curl alpine-sdk alpine-conf apk-tools xorriso squashfs-tools mtools dosfstools \
       grub grub-efi syslinux git sudo bash coreutils \
  && adduser -D -G abuild build && echo 'build ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/build
 USER build

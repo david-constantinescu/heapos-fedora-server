@@ -421,6 +421,14 @@ def normalize(raw, fetch_keys=None):
     elif disk != "auto" and not (isinstance(disk, str) and re.match(r"^/dev/[A-Za-z0-9/_.:-]+$", disk)):
         problems.append("install.disk must be a path starting with /dev/ (for example /dev/sda), or 'auto'.")
     s["disk"] = disk
+    use = inst.get("use") or "whole"
+    if use not in ("whole", "free", "partition"):
+        problems.append("install.use must be whole, free or partition.")
+    part = inst.get("partition")
+    if use == "partition" and not str(part or "").startswith("/dev/"):
+        problems.append("install.partition must be a path like /dev/sda3 when install.use is partition.")
+    s["disk_mode"] = use
+    s["partition"] = part if use == "partition" else None
     if inst.get("confirm_erase") is not True:
         problems.append("install.confirm_erase must be true: an unattended install erases the drive and asks nothing.")
     s["encrypt"] = bool(inst.get("encrypt", False))

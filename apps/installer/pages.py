@@ -381,7 +381,7 @@ class Disk(Page):
     name = "disk"
     nav_label = "Drive"
     title = "Where should HeapOS be installed?"
-    hint = "The whole drive is used. Everything on it will be erased."
+    hint = "Use a whole drive, or keep the systems already on it."
 
     def build(self):
         self.loading = False
@@ -392,7 +392,60 @@ class Disk(Page):
         refresh.connect("clicked", lambda _b: self.load())
         self.group.set_header_suffix(refresh)
         self.message = text("", "dim-label")
-        return self.column(self.message, self.group)
+        self.how = Adw.PreferencesGroup(title="How to install", visible=False)
+        self.how_rows = []
+        return self.column(self.message, self.group, self.how)
+
+    def show_modes(self):
+        """The radio rows for the chosen drive; nothing is preselected when there is a choice to make."""
+        for row in self.how_rows:
+            self.how.remove(row)
+        self.how_rows = []
+        disk = self.choices.disk
+        modes = model.disk_modes(disk) if disk else []
+        if self.choices.disk_mode not in modes:
+            self.choices.disk_mode = modes[0] if len(modes) == 1 else None
+        parts = model.usable_partitions(disk) if disk else []
+        if self.choices.partition not in parts:
+            self.choices.partition = parts[0] if parts else None
+        self.how.set_visible(len(modes) > 1 or modes == ["free"] or modes == ["partition"])
+        words = {
+            "whole": ("Erase the whole drive", "Every system and file on it is removed."),
+            "free": ("Install alongside, in the free space",
+                     f"{model.format_size((disk or {}).get('free') or 0)} are free. What is there now stays."),
+            "partition": ("Replace one partition", "Only that partition is erased. The others stay."),
+        }
+        first = None
+        for mode in modes:
+            row = action_row(*words[mode])
+            check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+            if first is None:
+                first = check
+            else:
+                check.set_group(first)
+            check.set_active(mode == self.choices.disk_mode)
+            check.connect("toggled", self.mode_toggled, mode)
+            row.add_prefix(check)
+            row.set_activatable_widget(check)
+            self.how.add(row)
+            self.how_rows.append(row)
+        if "partition" in modes:
+            row = combo_row("Partition to replace", [model.partition_title(p) for p in parts],
+                            parts.index(self.choices.partition), lambda i: self.part_chosen(parts[i]))
+            row.set_sensitive(self.choices.disk_mode == "partition")
+            self.partition_row = row
+            self.how.add(row)
+            self.how_rows.append(row)
+
+    def mode_toggled(self, check, mode):
+        if check.get_active():
+            self.choices.disk_mode = mode
+            if "partition" in model.disk_modes(self.choices.disk):
+                self.partition_row.set_sensitive(mode == "partition")
+            self.changed()
+
+    def part_chosen(self, part):
+        self.choices.partition = part
 
     def on_enter(self):
         self.load()
@@ -445,15 +498,17 @@ class Disk(Page):
             self.message.set_label("No drive can be used. Connect one, then look again.")
         else:
             self.message.set_label("")
+        self.show_modes()
         self.changed()
 
     def toggled(self, check, disk):
         if check.get_active():
             self.choices.disk = disk
+            self.show_modes()
             self.changed()
 
     def ready(self):
-        return not self.loading and self.choices.disk is not None
+        return not self.loading and self.choices.disk is not None and self.choices.disk_mode is not None
 
 
 class Account(Page):
@@ -703,22 +758,18 @@ class Review(Page):
     def build(self):
         self.rows = []
         self.group = Adw.PreferencesGroup()
-        warning = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        warning.add_css_class("erase-warning")
+        self.warning = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.warning.add_css_class("erase-warning")
         icon = Gtk.Image.new_from_icon_name("dialog-warning-symbolic")
         icon.set_pixel_size(32)
-        warning.append(icon)
+        self.warning.append(icon)
         self.warning_title = text("", "title-3")
-        warning.append(self.warning_title)
-        warning.append(text("All files and every operating system on it will be gone. This cannot be undone."))
-        self.confirm = Gtk.CheckButton(label="I understand that everything on this drive will be erased",
-                                       halign=Gtk.Align.CENTER)
-        self.confirm.connect("toggled", lambda _c: self.changed())
-        warning.append(self.confirm)
-        return self.column(self.group, warning)
+        self.warning.append(self.warning_title)
+        self.warning_body = text("")
+        self.warning.append(self.warning_body)
+        return self.column(self.group, self.warning)
 
     def on_enter(self):
-        self.confirm.set_active(False)
         for row in self.rows:
             self.group.remove(row)
         self.rows = []
@@ -729,19 +780,33 @@ class Review(Page):
             row.add_suffix(label)
             self.group.add(row)
             self.rows.append(row)
-        self.warning_title.set_label(f"{model.disk_title(self.choices.disk)} will be erased")
+        mode = self.choices.disk_mode
+        self.warning.set_visible(mode != "free")
+        if mode == "partition":
+            self.warning_title.set_label(f"{self.choices.partition['path']} will be erased")
+            self.warning_body.set_label("Everything on this partition will be gone. This cannot be undone.")
+        else:
+            self.warning_title.set_label(f"{model.disk_title(self.choices.disk)} will be erased")
+            self.warning_body.set_label("All files and every operating system on it will be gone. This cannot be undone.")
 
     def ready(self):
-        return self.choices.disk is not None and self.confirm.get_active()
+        return self.choices.disk is not None
 
     def on_leave(self):
-        disk = self.choices.disk
-        dialog = Adw.AlertDialog(
-            heading="Erase the drive and install?",
-            body=f"{model.disk_title(disk)} ({disk['path']}) will be erased now.")
+        disk, mode = self.choices.disk, self.choices.disk_mode
+        name = f"{model.disk_title(disk)} ({disk['path']})"
+        heading, body, action = "Erase the drive and install?", f"{name} will be erased now.", "Erase and install"
+        if mode == "partition":
+            heading, action = "Replace the partition and install?", "Erase and install"
+            body = f"{self.choices.partition['path']} on {name} will be erased now."
+        elif mode == "free":
+            heading, action = "Install alongside?", "Install"
+            body = f"HeapOS will use the free space on {name}. What is there now stays."
+        dialog = Adw.AlertDialog(heading=heading, body=body)
         dialog.add_response("cancel", "Cancel")
-        dialog.add_response("erase", "Erase and install")
-        dialog.set_response_appearance("erase", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.add_response("erase", action)
+        dialog.set_response_appearance("erase", Adw.ResponseAppearance.SUGGESTED if mode == "free"
+                                       else Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 

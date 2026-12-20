@@ -164,6 +164,20 @@ advance("disk")
 check(wizard.choices.disk is None and not screen["disk"].ready(), "a drive was preselected")
 wizard.go_next()
 check(wizard.current == "disk", "went on without a drive")
+# a drive with room beside another system: the way to install must be picked, nothing is preselected
+PART = {"path": "/dev/heaptest1p2", "size": 40 * 10 ** 9, "fstype": "ntfs", "label": "Windows", "reason": None}
+SHARED = dict(DISK, path="/dev/heaptest1", free=50 * 10 ** 9, partitions=[PART], whole_reason=None)
+screen["disk"].toggled(MagicMock(get_active=lambda: True), SHARED)
+check(wizard.choices.disk_mode is None and not screen["disk"].ready(), "a way to install was preselected")
+for mode, wanted in (("free", "free space"), ("partition", PART["path"])):
+    screen["disk"].mode_toggled(MagicMock(get_active=lambda: True), mode)
+    check(screen["disk"].ready(), f"{mode} was chosen but the page is not ready")
+    check(wanted in wizard.choices.how(), f"the summary of {mode} says {wizard.choices.how()}")
+wizard.choices.user = "ana"
+args = wizard.choices.engine_args("/p")
+check(args[args.index("--disk-mode") + 1] == "partition" and args[args.index("--partition") + 1] == PART["path"],
+      f"wrong engine call {args}")
+wizard.choices.user = ""
 screen["disk"].toggled(MagicMock(get_active=lambda: True), dict(DISK))
 advance("account")
 
@@ -195,9 +209,7 @@ options.phrase.set_text("correct horse")
 options.phrase_again.set_text("correct horse")
 advance("review")
 
-check(not screen["review"].ready(), "install possible without confirming")
-screen["review"].confirm.set_active(True)
-check(screen["review"].ready(), "confirmed but not ready")
+check(screen["review"].ready(), "review is not ready")
 
 
 class FakeInstall:
@@ -229,7 +241,6 @@ screen["progress"].back()
 check(wizard.current == "review", "cannot go back after a failure")
 
 FakeInstall.lines, FakeInstall.status = ["STEP 7/7 Finishing up", "DONE HeapOS is installed."], 0
-screen["review"].confirm.set_active(True)
 wizard.start_install()
 drains.pop()()
 check(wizard.current == "done", "did not reach the last screen")

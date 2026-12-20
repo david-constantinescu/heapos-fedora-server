@@ -6,7 +6,7 @@ A text-only Fedora server that installs from one answers file, runs container ap
 
 ![The HeapOS fleet dashboard](https://os.soft-hoarders.com/img/fleet.jpg)
 
-This is an early release: try it on a spare machine first. The installer erases the disk you choose.
+This is an early release: try it on a spare machine first. The installer can erase the disk you choose, use its free space, or replace one partition.
 
 To build the installer yourself: `cd fedora && ./build-server.sh` (needs Docker)
 

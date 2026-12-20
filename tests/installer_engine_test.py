@@ -187,6 +187,47 @@ class Check(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.folder, "password")))
 
 
+@unittest.skipUnless(shutil.which("jq"), "jq is not installed")
+class Alongside(unittest.TestCase):
+    """A Windows drive with 50 GB unused at the end."""
+
+    def setUp(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        gb = 10 ** 9 // 512
+        esp = {"node": FREE + "p1", "start": 2048, "size": 204800, "type": "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"}
+        windows = {"node": FREE + "p2", "start": 206848, "size": 60 * gb, "type": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"}
+        table = {"partitiontable": {"label": "gpt", "firstlba": 2048, "sectorsize": 512,
+                                    "lastlba": 206848 + 110 * gb, "partitions": [esp, windows]}}
+        disks = [device(FREE, size=120 * 10 ** 9, children=[device(FREE + "p1", "part", fstype="vfat"),
+                                                             device(FREE + "p2", "part", fstype="ntfs")])]
+        self.bin = fake_bin(folder, disks)
+        tool(self.bin, "sfdisk", f"[ \"$2\" = {FREE} ] && echo '{json.dumps(table)}'")
+        self.env = environment(self.bin)
+
+    def check(self, *args):
+        return run_engine(["desktop", "--disk", FREE, "--user", "ana", "--check"] + list(args), self.env)
+
+    def test_the_drive_offers_free_space_and_the_windows_partition(self):
+        result = run_engine(["--list-disks"], self.env)
+        entry = json.loads(result.stdout)[0]
+        self.assertGreater(entry["free"], 49 * 10 ** 9)
+        self.assertEqual([p["path"] for p in entry["partitions"] if not p["reason"]], [FREE + "p2"])
+
+    def test_modes(self):
+        self.assertEqual(self.check("--disk-mode", "free").returncode, 0)
+        self.assertEqual(self.check("--disk-mode", "partition", "--partition", FREE + "p2").returncode, 0)
+
+    def test_the_start_up_partition_is_never_replaced(self):
+        result = self.check("--disk-mode", "partition", "--partition", FREE + "p1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("start-up partition", result.stdout)
+
+    def test_a_partition_of_another_drive_is_refused(self):
+        result = self.check("--disk-mode", "partition", "--partition", "/dev/other1")
+        self.assertIn("is not a partition of", result.stdout)
+
+
 @unittest.skipUnless(shutil.which("jq") and shutil.which("git"), "jq and git are needed")
 class SimulatedInstall(unittest.TestCase):
     def setUp(self):
@@ -361,7 +402,7 @@ esac""")
         return process.returncode, output.decode(errors="replace")
 
     QUESTIONS = [("Keyboard layout", ""), ("Time zone", ""), ("Language setting", ""),
-                 ("Drive to erase", "/dev/nothing"), ("Drive to erase", FREE), ("User name", "ana"),
+                 ("Drive to install on", "/dev/nothing"), ("Drive to install on", FREE), ("User name", "ana"),
                  ("Your name", ""), ("Password for ana", "s3cret-pw"), ("Once more", "s3cret-pw"),
                  ("Computer name", ""), ("Accent colour", ""), ("Encrypt the drive", ""),
                  ("Install updates", ""), ("Sign in automatically", "y"), ("NVIDIA", "")]

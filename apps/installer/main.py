@@ -144,7 +144,7 @@ class Wizard:
         index = flow.index(self.current)
         self.back_button.set_visible(index > 0)
         self.next_button.set_label(page.next_label)
-        erase = self.current == "review"
+        erase = self.current == "review" and self.choices.disk_mode != "free"
         self.next_button.remove_css_class("suggested-action" if erase else "destructive-action")
         self.next_button.add_css_class("destructive-action" if erase else "suggested-action")
         self.next_button.set_sensitive(page.ready())

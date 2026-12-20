@@ -20,6 +20,9 @@ edition: server
 install:
   disk: /dev/sda          # or: auto (only if the computer has exactly one internal drive)
   confirm_erase: true
+  # use: free              # install into unused space and keep what is there (default: whole, which erases)
+  # use: partition         # or replace one partition and keep the others:
+  # partition: /dev/sda3
   encrypt: false
 hostname: rack-1
 user: admin

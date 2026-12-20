@@ -1,7 +1,8 @@
 # heap-install: the one install engine. The graphical installer calls it with every option;
 # run by hand (sudo heap-install) it asks for whatever is missing.
-# It ERASES the chosen drive, so: no default drive, the drive is checked twice, and every
-# download and configuration check happens before anything is touched.
+# It can erase the chosen drive, install into its free space, or replace one partition. It destroys
+# data, so: no default drive, the drive is checked twice, and every download and configuration check
+# happens before anything is touched.
 # Output: "STEP n/N text" marks progress, "ERROR text" explains a failure in plain words.
 set -euo pipefail
 
@@ -17,10 +18,14 @@ usage() {
   cat <<'EOF'
 usage: heap-install [options] [heap-desktop|heap-server]
 
-Installs HeapOS and ERASES the chosen drive. Anything not given is asked for.
+Installs HeapOS: on the whole drive (which is ERASED), in its free space, or in place of one
+partition. Anything not given is asked for.
 
   --config NAME          heap-desktop (or desktop), heap-server (or server)
-  --disk PATH            the drive to erase, for example /dev/nvme0n1
+  --disk PATH            the drive to install on, for example /dev/nvme0n1
+  --disk-mode MODE       whole: erase the drive (default); free: use its unused space and keep
+                         everything else; partition: erase only the partition given by --partition
+  --partition PATH       the partition to replace, for example /dev/nvme0n1p4
   --user NAME            your user name
   --full-name TEXT       your name
   --password-file FILE   first line is the password; the file is deleted after reading
@@ -64,6 +69,7 @@ config="" disk="" username="" full_name="" password_file="" host_name=""
 timezone="" locale="" keyboard="" encrypt="" luks_file="" accent=""
 nvidia="" auto_login="" auto_update="" nonfree="" extras=""
 ssh="" ssh_password="" key_files=() key_lines=()
+disk_mode="" target_part="" new_parts=() esp_id="" root_uuid="" luks_uuid=""
 yes=0 mode=install password="" passphrase="" work="" installing=0 disk_id=""
 answers="" answers_sha="" password_hash="" network_json=null fleet_json=null apps_json='[]' after_install="" hub_password="" fleet_token=""
 
@@ -74,6 +80,8 @@ parse_args() {
     case "$1" in
       --config) need "$@"; config=$2; shift ;;
       --disk) need "$@"; disk=$2; shift ;;
+      --disk-mode) need "$@"; disk_mode=$2; shift ;;
+      --partition) need "$@"; target_part=$2; shift ;;
       --user) need "$@"; username=$2; shift ;;
       --full-name) need "$@"; full_name=$2; shift ;;
       --password-file) need "$@"; password_file=$2; shift ;;
@@ -117,6 +125,23 @@ parse_args() {
 
 # ---- drives -----------------------------------------------------------------
 
+# Unused stretches of a GPT partition table (sfdisk -J), aligned to 1 MiB, the largest first.
+# shellcheck disable=SC2016
+region_def='
+  def regions:
+    .partitiontable as $t
+    | (1048576 / ($t.sectorsize // 512)) as $al
+    | (reduce (($t.partitions // []) | sort_by(.start))[] as $p
+        ({next: $t.firstlba, gaps: []};
+         (if $p.start > .next then .gaps += [[.next, $p.start - 1]] else . end)
+         | .next = ([.next, $p.start + $p.size] | max))
+      | if .next <= $t.lastlba then .gaps += [[.next, $t.lastlba]] else . end
+      | .gaps)
+    | map({start: (((.[0] + $al - 1) / $al | floor) * $al), end: ((((.[1] + 1) / $al | floor) * $al) - 1)}
+          | select(.end > .start) | .bytes = ((.end - .start + 1) * ($t.sectorsize // 512)))
+    | sort_by(-.bytes);
+'
+
 # shellcheck disable=SC2016
 disk_filter='
   def tree: ., (.children[]? | tree);
@@ -125,6 +150,8 @@ disk_filter='
     | select((.name // "") | test("^(loop|ram|zram|fd|sr|nbd)|boot[0-9]$|rpmb$") | not)
     | select((.size // 0 | tonumber) > 0)
     | [tree] as $all
+    | ($tables[.path] // null) as $t
+    | (($t.partitiontable.label? // "") == "gpt") as $gpt
     | { path, name, size: (.size | tonumber),
         model: ((.model // "") | gsub("^ +| +$"; "")),
         transport: (.tran // ""),
@@ -136,7 +163,20 @@ disk_filter='
           or (.fstype == "iso9660" and ((.label // "") | startswith("nixos-")))
           or any(.mountpoints[]?; . == "/iso" or . == "/run/initramfs/live")),
         busy: any($all[]; any(.mountpoints[]?; . != null)),
-        readonly: (.ro == true or .ro == "1") } ]
+        readonly: (.ro == true or .ro == "1"),
+        gpt: $gpt,
+        free: (if $gpt then ([$t | regions[] | .bytes | select(. >= $min)] | first // 0) else 0 end),
+        partitions: (if $gpt then
+          [ $t.partitiontable.partitions[]? as $p
+            | ([$all[] | select(.path == $p.node)] | first // {}) as $b
+            | { path: $p.node, size: ($p.size * ($t.partitiontable.sectorsize // 512)),
+                fstype: ($b.fstype // ""), label: ($b.label // $p.name // ""),
+                reason: (if (($p.type // "") | ascii_upcase) == "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+                           then "This is a start-up partition that other systems need."
+                         elif ($p.size * ($t.partitiontable.sectorsize // 512)) < $min
+                           then "Too small. At least \($min / 1000000000) GB are needed."
+                         else null end) } ]
+          else [] end) } ]
   | . as $list
   | map(. as $x
       | [ $list[] | select(.heap and .path != $x.path) | .path ] as $others
@@ -145,18 +185,71 @@ disk_filter='
           elif .busy then "This drive is in use right now."
           elif .readonly then "This drive is read-only."
           elif .size < $min then "This drive is too small. At least \($min / 1000000000) GB are needed."
+          else null end)
+      | .whole_reason = (
+          if .reason then .reason
           elif ($others | length) > 0 then "Another drive (\($others | join(", "))) already holds a HeapOS installation. Unplug it first, or install on that one."
           else null end)
+      | (if .reason == null and .whole_reason != null and .free == 0 and (any(.partitions[]; .reason == null) | not)
+         then .reason = .whole_reason else . end)
       | del(.installer, .busy, .readonly, .heap))
 '
 
+read_table() { command -v sfdisk >/dev/null 2>&1 && sfdisk -J "$1" 2>/dev/null; }
+
 list_disks() {
-  local boot min=30000000000
+  local boot min=30000000000 blocks tables='{}' path table
   [ "$config" = heap-server ] && min=16000000000
   boot=$(findmnt -n -o SOURCE /iso 2>/dev/null || true)
   if [ -n "$boot" ] && [ -e "$boot" ]; then boot=$(readlink -f "$boot"); fi
-  lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,TRAN,RM,RO,LABEL,PARTLABEL,FSTYPE,MOUNTPOINTS |
-    jq -c --arg boot "$boot" --arg iso "$iso_label" --argjson min "$min" "$disk_filter"
+  blocks=$(lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,TRAN,RM,RO,LABEL,PARTLABEL,FSTYPE,MOUNTPOINTS) || return 1
+  for path in $(jq -r '(.blockdevices // [])[] | select(.type == "disk") | .path' <<<"$blocks"); do
+    table=$(read_table "$path") || continue
+    tables=$(jq -c --arg p "$path" --argjson t "$table" '.[$p] = $t' <<<"$tables") || return 1
+  done
+  jq -c --arg boot "$boot" --arg iso "$iso_label" --argjson min "$min" --argjson tables "$tables" \
+    "$region_def$disk_filter" <<<"$blocks"
+}
+
+part_path() { # drive number
+  case "$1" in *[0-9]) printf '%sp%s' "$1" "$2" ;; *) printf '%s%s' "$1" "$2" ;; esac
+}
+
+# Install beside what is there: makes new partitions in the free space, or where the chosen partition
+# was, and touches nothing else. Arguments are "MiB TYPE NAME" (0 MiB: the rest). Sets new_parts.
+make_partitions() {
+  local table first last ss num used spec mib type name from to
+  table=$(read_table "$disk") || die "The partition table of $disk could not be read."
+  ss=$(jq -r '.partitiontable.sectorsize // 512' <<<"$table")
+  if [ "$disk_mode" = partition ]; then
+    num=${target_part##*[!0-9]}
+    first=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .start' <<<"$table")
+    last=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .start + .size - 1' <<<"$table")
+    [ -n "$first" ] && [ -n "$last" ] || die "$target_part is no longer there. Nothing was changed."
+    wipefs -q -a "$target_part"
+    sgdisk -d "$num" "$disk" >/dev/null
+  else
+    first=$(jq -r "$region_def"'regions[0].start // empty' <<<"$table")
+    last=$(jq -r "$region_def"'regions[0].end // empty' <<<"$table")
+    [ -n "$first" ] || die "There is no free space left on $disk. Nothing was changed."
+  fi
+  used=" $(jq -r '[.partitiontable.partitions[]?.node | capture("(?<n>[0-9]+)$").n] | join(" ")' <<<"$table") "
+  [ "$disk_mode" != partition ] || used=${used/ $num / }
+  new_parts=()
+  from=$first
+  for spec in "$@"; do
+    read -r mib type name <<<"$spec"
+    num=1
+    while [[ $used == *" $num "* ]]; do num=$((num + 1)); done
+    used="$used$num "
+    if [ "$mib" = 0 ]; then to=$last; else to=$((from + mib * 1048576 / ss - 1)); fi
+    sgdisk -n "$num:$from:$to" -t "$num:$type" -c "$num:$name" "$disk" >/dev/null
+    new_parts+=("$(part_path "$disk" "$num")")
+    from=$((to + 1))
+  done
+  partprobe "$disk" || true
+  udevadm settle
+  for spec in "${new_parts[@]}"; do wipefs -q -a "$spec" || true; done
 }
 
 # The name of a drive that survives restarts (/dev/sda can become /dev/sdb).
@@ -170,7 +263,7 @@ stable_name() {
   printf '%s' "$1"
 }
 
-# Stops unless $disk is a whole drive that may be erased.
+# Stops unless HeapOS may be put on $disk the way that was chosen.
 check_disk() {
   local real entry reason
   [ -n "$disk" ] || die "No drive was chosen. Nothing is chosen for you: give --disk."
@@ -180,6 +273,21 @@ check_disk() {
   [ -n "$entry" ] || die "$disk is not a whole drive in this computer."
   reason=$(printf '%s' "$entry" | jq -r '.reason // empty')
   [ -z "$reason" ] || die "$disk cannot be used. $reason"
+  case "${disk_mode:=whole}" in
+    whole)
+      reason=$(printf '%s' "$entry" | jq -r '.whole_reason // empty')
+      [ -z "$reason" ] || die "$disk cannot be used. $reason" ;;
+    free)
+      [ "$(printf '%s' "$entry" | jq -r .gpt)" = true ] || die "$disk has no GPT partition table, so nothing can be installed beside what is on it."
+      [ "$(printf '%s' "$entry" | jq -r .free)" != 0 ] || die "$disk has not enough free space in one piece. Shrink a partition first, or replace one." ;;
+    partition)
+      [ -n "$target_part" ] || die "No partition was chosen: give --partition."
+      [ ! -e "$target_part" ] || target_part=$(readlink -f "$target_part")
+      reason=$(printf '%s' "$entry" | jq -r --arg p "$target_part" 'first(.partitions[] | select(.path == $p) | .reason // "ok") // "missing"')
+      [ "$reason" != missing ] && [ -n "$reason" ] || die "$target_part is not a partition of $disk."
+      [ "$reason" = ok ] || die "$target_part cannot be replaced. $reason" ;;
+    *) die "--disk-mode is whole, free or partition." ;;
+  esac
   disk=$real
   disk_id=$(stable_name "$real")
 }
@@ -415,13 +523,14 @@ ask_missing() {
     count=$(printf '%s' "$disks" | jq '[.[] | select(.reason == null)] | length')
     [ "$count" -gt 0 ] || die "There is no drive that HeapOS can be installed on."
     while true; do
-      ask disk "Drive to erase (type the full path)" ""
+      ask disk "Drive to install on (type the full path)" ""
       choice=$disk
       [ -e "$disk" ] && choice=$(readlink -f "$disk")
       printf '%s' "$disks" | jq -e --arg p "$choice" 'any(.[]; .path == $p and .reason == null)' >/dev/null && break
       say "That drive cannot be used. Type one of the paths listed above."
     done
   fi
+  [ -n "$disk_mode" ] || ask_disk_mode
   check_disk
 
   if [ -z "$username" ]; then
@@ -448,6 +557,36 @@ ask_missing() {
 }
 
 
+# Offered only when there is a way to keep what is on the drive.
+ask_disk_mode() {
+  local entry free parts choice real=$disk
+  [ ! -e "$disk" ] || real=$(readlink -f "$disk")
+  entry=$(list_disks | jq -c --arg p "$real" '.[] | select(.path == $p)') || die "The drives could not be listed."
+  free=$(jq -r '.free // 0' <<<"$entry")
+  parts=$(jq -r '.partitions[]? | select(.reason == null) | "  \(.path)  \(.size / 1000000000 | floor) GB  \(.fstype) \(.label)"' <<<"$entry")
+  if [ "$free" = 0 ] && [ -z "$parts" ]; then disk_mode=whole; return; fi
+  say ""
+  say "How should HeapOS use $disk?"
+  [ -n "$(jq -r '.whole_reason // empty' <<<"$entry")" ] || say "  w) erase the whole drive"
+  [ "$free" = 0 ] || say "  f) use the free space ($((free / 1000000000)) GB) and keep everything that is there"
+  [ -z "$parts" ] || say "  p) erase one partition and keep the others"
+  while true; do
+    ask choice "Your choice" ""
+    case "$choice" in
+      w) [ -z "$(jq -r '.whole_reason // empty' <<<"$entry")" ] && { disk_mode=whole; return; } ;;
+      f) [ "$free" != 0 ] && { disk_mode=free; return; } ;;
+      p) [ -n "$parts" ] && { disk_mode=partition; break; } ;;
+    esac
+    say "Type one of the letters listed above."
+  done
+  say "$parts"
+  while true; do
+    ask target_part "Partition to replace (type the full path)" ""
+    jq -e --arg p "$target_part" 'any(.partitions[]; .path == $p and .reason == null)' <<<"$entry" >/dev/null && return
+    say "Type one of the paths listed above."
+  done
+}
+
 # ---- answers file ------------------------------------------------------------
 
 # Fills in every setting that was not given on the command line from an answers file (see
@@ -465,6 +604,8 @@ load_answers() {
   jq_ () { jq -r "$1 | if . == null then empty else tostring end" <<<"$json"; }
   [ -n "$config" ] || config=heap-server
   [ -n "$disk" ] || disk=$(jq_ .disk)
+  [ -n "$disk_mode" ] || disk_mode=$(jq_ .disk_mode)
+  [ -n "$target_part" ] || target_part=$(jq_ .partition)
   if [ "$disk" = auto ]; then
     only_disk=$(list_disks | jq -r '[.[] | select(.reason == null and (.removable | not))] | map(.path) | .[]')
     count=$(printf '%s\n' "$only_disk" | grep -c . || true)
@@ -529,14 +670,68 @@ server_extras() {
 }
 
 confirm_erase() {
-  local typed name entry
-  name=${disk##*/}
-  entry=$(list_disks | jq -r --arg p "$disk" '.[] | select(.path == $p) | "\(.size / 1000000000 | floor) GB \(.model)"')
+  local typed word entry
+  entry=$(list_disks | jq -c --arg p "$disk" '.[] | select(.path == $p)')
   say ""
-  say "About to install $config on $disk ($entry)."
-  say "EVERYTHING ON THIS DRIVE WILL BE ERASED. This cannot be undone."
-  read -r -p "Type $name to erase it, or anything else to stop: " typed || typed=""
-  [ "$typed" = "$name" ] || die "Stopped. Nothing was changed."
+  say "About to install $config on $disk ($(jq -r '"\(.size / 1000000000 | floor) GB \(.model)"' <<<"$entry"))."
+  case "${disk_mode:-whole}" in
+    free)
+      word=install
+      say "HeapOS goes into $(($(jq -r .free <<<"$entry") / 1000000000)) GB of free space. What is on the drive now stays."
+      read -r -p "Type $word to go on, or anything else to stop: " typed || typed="" ;;
+    partition)
+      word=${target_part##*/}
+      say "EVERYTHING ON $target_part WILL BE ERASED. The rest of the drive stays. This cannot be undone."
+      read -r -p "Type $word to erase it, or anything else to stop: " typed || typed="" ;;
+    *)
+      word=${disk##*/}
+      say "EVERYTHING ON THIS DRIVE WILL BE ERASED. This cannot be undone."
+      read -r -p "Type $word to erase it, or anything else to stop: " typed || typed="" ;;
+  esac
+  [ "$typed" = "$word" ] || die "Stopped. Nothing was changed."
+}
+
+# Beside other systems: HeapOS gets its own start-up partition, and a menu that lists the others.
+new_uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f'; }
+
+alongside_module() {
+  local mounts="" name
+  for name in root:/ home:/home nix:/nix; do
+    mounts+="  fileSystems.\"${name#*:}\" = { device = \"/dev/disk/by-uuid/$root_uuid\"; fsType = \"btrfs\"; options = [ \"subvol=${name%:*}\" \"compress=zstd\" \"noatime\" ]; };"$'\n'
+  done
+  cat <<EOF
+# Written by the HeapOS installer: HeapOS shares this drive with other systems.
+{ lib, ... }: {
+  heap.diskMode = "$disk_mode";
+$mounts  fileSystems."/boot" = { device = "/dev/disk/by-uuid/${esp_id:0:4}-${esp_id:4:4}"; fsType = "vfat"; options = [ "umask=0077" ]; };
+$([ "$encrypt" != true ] || printf '  boot.initrd.luks.devices.heaproot = { device = "/dev/disk/by-uuid/%s"; allowDiscards = true; };' "$luks_uuid")
+  # GRUB, because it can list the systems that start from other partitions (Windows, another Linux)
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.loader.grub = { enable = true; efiSupport = true; device = "nodev"; useOSProber = true; configurationLimit = 10; };
+  boot.loader.timeout = lib.mkForce 8;
+}
+EOF
+}
+
+format_alongside() {
+  local root_device options='compress=zstd,noatime' sub
+  make_partitions "1024 EF00 heap-esp" "0 8300 heap-root"
+  mkfs.vfat -F32 -i "$esp_id" -n HEAPESP "${new_parts[0]}" >/dev/null
+  root_device=${new_parts[1]}
+  if [ "$encrypt" = true ]; then
+    printf '%s' "$passphrase" | cryptsetup luksFormat -q --type luks2 --uuid "$luks_uuid" --key-file=- "$root_device"
+    printf '%s' "$passphrase" | cryptsetup open --key-file=- --allow-discards "$root_device" heaproot
+    root_device=/dev/mapper/heaproot
+  fi
+  mkfs.btrfs -q -f -U "$root_uuid" -L heaproot "$root_device"
+  mount "$root_device" "$mnt"
+  for sub in root home nix; do btrfs -q subvolume create "$mnt/$sub"; done
+  umount "$mnt"
+  mount -o "subvol=root,$options" "$root_device" "$mnt"
+  mkdir -p "$mnt/boot" "$mnt/home" "$mnt/nix"
+  mount -o "subvol=home,$options" "$root_device" "$mnt/home"
+  mount -o "subvol=nix,$options" "$root_device" "$mnt/nix"
+  mount -o umask=0077 "${new_parts[0]}" "$mnt/boot"
 }
 
 # ---- installing -------------------------------------------------------------
@@ -590,6 +785,15 @@ install_system() {
   machine_json > "$work/local/machine.json"
   nixos-generate-config --no-filesystems --show-hardware-config > "$work/local/hardware-scan.nix"
   hardware_module > "$work/local/hardware.nix"
+  if [ "$disk_mode" != whole ]; then
+    esp_id=$(new_uuid); esp_id=$(printf '%s' "${esp_id:0:8}" | tr 'a-f' 'A-F')
+    root_uuid=$(new_uuid)
+    [ "$encrypt" != true ] || luks_uuid=$(new_uuid)
+    alongside_module > "$work/local/alongside.nix"
+    sed 's|imports = \[ ./hardware-scan.nix \];|imports = [ ./hardware-scan.nix ./alongside.nix ];|' \
+      "$work/local/hardware.nix" > "$work/local/hardware.new"
+    mv "$work/local/hardware.new" "$work/local/hardware.nix"
+  fi
   if [ -f "$work/lib/local-configuration.nix" ]; then cp "$work/lib/local-configuration.nix" "$work/local/configuration.nix"; fi   # the file to edit by hand
   git -C "$work" init -q -b main
   commit_work "Install HeapOS"
@@ -599,18 +803,28 @@ install_system() {
   [ -f "$work/flake.lock" ] || nix_ flake lock "$work"
   commit_work "Pin versions"
   # Everything is evaluated and the partitioning tool is built BEFORE the drive is touched.
-  device=$(nix_ eval --raw "$attr.disko.devices.disk.main.device")
-  [ "$device" = "$disk_id" ] || die "The system description would erase $device, not $disk_id. Nothing was changed."
-  nix_ eval --raw "$attr.system.build.toplevel.drvPath" >/dev/null
-  script=$(nix_ build --no-link --print-out-paths "$attr.system.build.destroyFormatMount")
+  if [ "$disk_mode" = whole ]; then
+    device=$(nix_ eval --raw "$attr.disko.devices.disk.main.device")
+    [ "$device" = "$disk_id" ] || die "The system description would erase $device, not $disk_id. Nothing was changed."
+    nix_ eval --raw "$attr.system.build.toplevel.drvPath" >/dev/null
+    script=$(nix_ build --no-link --print-out-paths "$attr.system.build.destroyFormatMount")
+  else
+    device=$(nix_ eval --raw "$attr.fileSystems.\"/\".device")
+    [ "$device" = "/dev/disk/by-uuid/$root_uuid" ] || die "The system description does not fit the new partitions. Nothing was changed."
+    nix_ eval --raw "$attr.system.build.toplevel.drvPath" >/dev/null
+  fi
 
-  step 4 "Erasing and preparing the drive"
+  step 4 "Preparing the drive"
   check_disk
-  [ "$device" = "$disk_id" ] || die "The drive changed while installing. Nothing was erased."
   : > "$marker"
-  if [ "$encrypt" = true ]; then ( umask 077; rm -f "$luks_key"; printf '%s' "$passphrase" > "$luks_key" ); fi
-  "$script/bin/disko-destroy-format-mount" --yes-wipe-all-disks </dev/null
-  rm -f "$luks_key"
+  if [ "$disk_mode" = whole ]; then
+    [ "$device" = "$disk_id" ] || die "The drive changed while installing. Nothing was erased."
+    if [ "$encrypt" = true ]; then ( umask 077; rm -f "$luks_key"; printf '%s' "$passphrase" > "$luks_key" ); fi
+    "$script/bin/disko-destroy-format-mount" --yes-wipe-all-disks </dev/null
+    rm -f "$luks_key"
+  else
+    format_alongside
+  fi
   { mountpoint -q "$mnt" && mountpoint -q "$mnt/boot"; } || die "The drive was not prepared correctly."
 
   step 5 "Installing HeapOS"

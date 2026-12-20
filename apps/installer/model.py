@@ -9,7 +9,7 @@ ENGINE_STEPS = [
     "Checking this computer",
     "Writing your settings",
     "Downloading and checking the system",
-    "Erasing and preparing the drive",
+    "Preparing the drive",
     "Installing HeapOS",
     "Setting up your account",
     "Finishing up",
@@ -348,6 +348,25 @@ def disk_title(disk):
     return f"{disk.get('model') or 'Drive'}, {format_size(disk['size'])}"
 
 
+def disk_modes(disk):
+    """The ways HeapOS can be put on a drive, as the engine reported it."""
+    modes = [] if disk.get("whole_reason") else ["whole"]
+    if disk.get("free"):
+        modes.append("free")
+    if usable_partitions(disk):
+        modes.append("partition")
+    return modes
+
+
+def usable_partitions(disk):
+    return [p for p in disk.get("partitions") or [] if not p.get("reason")]
+
+
+def partition_title(part):
+    what = " ".join(x for x in (part.get("fstype"), part.get("label")) if x) or "no file system"
+    return f"{part['path']}, {format_size(part['size'])}, {what}"
+
+
 def disk_details(disk):
     parts = [disk["path"]]
     if disk.get("transport") == "usb" or disk.get("removable"):
@@ -371,12 +390,14 @@ def default_host(config):
 class Choices:
     """What the user picked. Passwords are never written to the saved state."""
 
-    SAVED = ["config", "disk", "user", "full_name", "hostname", "timezone", "locale", "keyboard",
+    SAVED = ["config", "disk", "disk_mode", "partition", "user", "full_name", "hostname", "timezone", "locale", "keyboard",
              "accent", "encrypt", "auto_login", "auto_update", "nvidia", "nonfree", "ssh", "extras"]
 
     def __init__(self):
         self.config = DESKTOP
         self.disk = None            # a dict from heap-install --list-disks; never preselected
+        self.disk_mode = None       # "whole", "free" or "partition"
+        self.partition = None       # for "partition": one of disk["partitions"]
         self.user = ""
         self.full_name = ""
         self.hostname = default_host(DESKTOP)
@@ -419,6 +440,7 @@ class Choices:
         args = [
             "--config", self.config,
             "--disk", self.disk["path"],
+            "--disk-mode", self.disk_mode or "whole",
             "--user", self.user,
             "--full-name", self.full_name.strip(),
             "--password-file", password_file,
@@ -436,9 +458,18 @@ class Choices:
             flag("extras", self.desktop and self.extras),
             "--yes",
         ]
+        if self.disk_mode == "partition":
+            args += ["--partition", self.partition["path"]]
         if self.encrypt:
             args += ["--luks-file", luks_file]
         return args
+
+    def how(self):
+        if self.disk_mode == "free":
+            return "In the free space, keeping what is there"
+        if self.disk_mode == "partition" and self.partition:
+            return f"Replaces {self.partition['path']}, keeping the rest"
+        return "Erases the whole drive"
 
     def summary(self):
         def yes_no(value):
@@ -448,6 +479,7 @@ class Choices:
         keyboards = dict(KEYBOARDS)
         rows = [
             ("Drive", f"{disk_title(self.disk)} ({self.disk['path']})" if self.disk else "Not chosen"),
+            ("How", self.how()),
             ("Your account", f"{self.full_name.strip()} ({self.user})"),
             ("Computer name", self.hostname),
             ("Language", languages.get(self.locale, self.locale)),

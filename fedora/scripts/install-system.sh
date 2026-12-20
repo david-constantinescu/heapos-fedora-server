@@ -10,10 +10,6 @@ image_mount=/run/heap-image
 
 online() { return 0; } # nothing is downloaded
 
-partition() { # drive number
-  case "$1" in *[0-9]) printf '%sp%s' "$1" "$2" ;; *) printf '%s%s' "$1" "$2" ;; esac
-}
-
 in_target() { chroot "$mnt" "$@"; }
 
 release_disk() {
@@ -26,15 +22,20 @@ release_disk() {
 
 prepare_disk() {
   local root_part root_device options='compress=zstd:1,noatime' old
-  esp=$(partition "$disk" 1)
-  boot_part=$(partition "$disk" 2)
-  root_part=$(partition "$disk" 3)
-  for old in $(lsblk -ln -o PATH "$disk" | tail -n +2); do wipefs -q -a "$old" || true; done
-  sgdisk --zap-all "$disk" >/dev/null
-  sgdisk -n1:0:+1G -t1:EF00 -c1:disk-main-ESP -n2:0:+2G -t2:8300 -c2:disk-main-boot \
-         -n3:0:0 -t3:8300 -c3:disk-main-root "$disk" >/dev/null
-  partprobe "$disk" || true
-  udevadm settle
+  if [ "$disk_mode" = whole ]; then
+    esp=$(part_path "$disk" 1)
+    boot_part=$(part_path "$disk" 2)
+    root_part=$(part_path "$disk" 3)
+    for old in $(lsblk -ln -o PATH "$disk" | tail -n +2); do wipefs -q -a "$old" || true; done
+    sgdisk --zap-all "$disk" >/dev/null
+    sgdisk -n1:0:+1G -t1:EF00 -c1:disk-main-ESP -n2:0:+2G -t2:8300 -c2:disk-main-boot \
+           -n3:0:0 -t3:8300 -c3:disk-main-root "$disk" >/dev/null
+    partprobe "$disk" || true
+    udevadm settle
+  else
+    make_partitions "1024 EF00 heap-esp" "2048 8300 heap-boot" "0 8300 heap-root"
+    esp=${new_parts[0]} boot_part=${new_parts[1]} root_part=${new_parts[2]}
+  fi
   mkfs.vfat -F32 -n HEAPESP "$esp" >/dev/null
   mkfs.ext4 -q -F -L heapboot "$boot_part"
   root_device=$root_part
@@ -191,6 +192,12 @@ install_boot() {
   [ -z "$luks_uuid" ] || echo 'add_dracutmodules+=" crypt "' > "$mnt/etc/dracut.conf.d/heapos.conf"
   printf 'GRUB_TIMEOUT=2\nGRUB_DISTRIBUTOR="HeapOS"\nGRUB_DEFAULT=saved\nGRUB_TERMINAL_OUTPUT="console"\nGRUB_CMDLINE_LINUX="%s"\nGRUB_ENABLE_BLSCFG=true\n' \
     "$extra" > "$mnt/etc/default/grub"
+  if [ "$disk_mode" != whole ]; then
+    # the menu lists the other systems on this computer, and stays up long enough to choose
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=8/' "$mnt/etc/default/grub"
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> "$mnt/etc/default/grub"
+    in_target grub2-editenv - unset menu_auto_hide >/dev/null 2>&1 || true
+  fi
   rm -rf "$mnt"/boot/loader/entries/* "$mnt"/boot/initramfs-* "$mnt"/boot/vmlinuz-*
   in_target kernel-install add "$kver" "/usr/lib/modules/$kver/vmlinuz"
   ls "$mnt"/boot/loader/entries/*.conf >/dev/null 2>&1 || die "The start-up entry could not be written."
@@ -201,7 +208,7 @@ install_boot() {
   [ "$(uname -m)" != aarch64 ] || { efiarch=aa64; EFIARCH=AA64; }
   [ -f "$mnt/boot/efi/EFI/BOOT/BOOT$EFIARCH.EFI" ] || die "The start-up files are missing."
   # Macs and most computers also find EFI/BOOT/BOOT*.EFI by themselves
-  in_target efibootmgr -q -c -d "$disk" -p 1 -l "\\EFI\\fedora\\shim$efiarch.efi" -L HeapOS >/dev/null 2>&1 || true
+  in_target efibootmgr -q -c -d "$disk" -p "${esp##*[!0-9]}" -l "\\EFI\\fedora\\shim$efiarch.efi" -L HeapOS >/dev/null 2>&1 || true
 }
 
 install_system() {
@@ -220,7 +227,7 @@ install_system() {
   step 3 "Checking the drive"
   check_disk
 
-  step 4 "Erasing and preparing the drive"
+  step 4 "Preparing the drive"
   : > "$marker"
   prepare_disk
 

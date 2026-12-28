@@ -228,6 +228,34 @@ class Alongside(unittest.TestCase):
         self.assertIn("is not a partition of", result.stdout)
 
 
+    def shrink(self, probe=0, minimum=20 * 10 ** 9):
+        tool(self.bin, "ntfs-3g.probe", f"exit {probe}")
+        tool(self.bin, "ntfsresize", f"echo 'You might resize at {minimum} bytes or 1 MB (freeing 1 MB).'")
+
+    def test_the_windows_partition_can_be_made_smaller(self):
+        self.shrink()
+        entry = json.loads(run_engine(["--list-disks"], self.env).stdout)[0]
+        self.assertEqual([p["path"] for p in entry["partitions"] if p["shrink"]], [FREE + "p2"])
+        info = json.loads(run_engine(["--shrink-info", "--partition", FREE + "p2"], self.env).stdout)
+        self.assertIsNone(info["reason"])
+        self.assertGreater(info["max_free"], 30 * 10 ** 9)
+        self.assertEqual(self.check("--disk-mode", "shrink", "--partition", FREE + "p2", "--size", "30").returncode, 0)
+
+    def test_shrink_refusals(self):
+        for probe, words in ((14, "hibernation"), (15, "did not close it properly")):
+            self.shrink(probe)
+            result = self.check("--disk-mode", "shrink", "--partition", FREE + "p2")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(words, result.stdout)
+        self.shrink(minimum=55 * 10 ** 9)
+        self.assertIn("too full", self.check("--disk-mode", "shrink", "--partition", FREE + "p2").stdout)
+        self.shrink()
+        result = self.check("--disk-mode", "shrink", "--partition", FREE + "p2", "--size", "200")
+        self.assertIn("can be freed", result.stdout)
+        result = self.check("--disk-mode", "shrink", "--partition", FREE + "p1")
+        self.assertIn("cannot be made smaller", result.stdout)
+
+
 @unittest.skipUnless(shutil.which("jq") and shutil.which("git"), "jq and git are needed")
 class SimulatedInstall(unittest.TestCase):
     def setUp(self):

@@ -82,6 +82,8 @@ configure_system() {
   mount --rbind /sys "$mnt/sys" && mount --make-rslave "$mnt/sys"
   mount -t proc proc "$mnt/proc"
   mount -t tmpfs tmpfs "$mnt/run"
+  # the search for other systems (os-prober) reads what udev knows about the drives
+  mkdir -p "$mnt/run/udev" && mount --bind /run/udev "$mnt/run/udev"
 
   { echo "UUID=$root_uuid / btrfs subvol=root,compress=zstd:1,noatime 0 0"
     echo "UUID=$root_uuid /home btrfs subvol=home,compress=zstd:1,noatime 0 0"
@@ -205,6 +207,7 @@ install_boot() {
   rm -rf "$mnt"/boot/loader/entries/* "$mnt"/boot/initramfs-* "$mnt"/boot/vmlinuz-*
   in_target kernel-install add "$kver" "/usr/lib/modules/$kver/vmlinuz"
   ls "$mnt"/boot/loader/entries/*.conf >/dev/null 2>&1 || die "The start-up entry could not be written."
+  add_other_starts
   in_target grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1
   printf 'search --no-floppy --fs-uuid --set=dev %s\nset prefix=($dev)/grub2\nexport $dev\nconfigfile $prefix/grub.cfg\n' \
     "$(blkid -s UUID -o value "$boot_part")" > "$mnt/boot/efi/EFI/fedora/grub.cfg"

@@ -1,0 +1,20 @@
+# What heap-install needs, and what an installed system needs beyond the stick's own packages.
+# On the disc, but only installed when the installer is started (the live system runs from memory).
+bash
+util-linux
+sgdisk
+jq
+dosfstools
+e2fsprogs
+e2fsprogs-extra
+btrfs-progs
+ntfs-3g
+ntfs-3g-progs
+parted
+grub
+grub-efi
+grub-bios
+efibootmgr
+os-prober
+mkinitfs
+tzdata

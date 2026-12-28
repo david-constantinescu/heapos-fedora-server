@@ -1,6 +1,6 @@
 # heap-install: the one install engine. The graphical installer calls it with every option;
 # run by hand (sudo heap-install) it asks for whatever is missing.
-# It can erase the chosen drive, install into its free space, or replace one partition. It destroys
+# It can erase the chosen drive, install into its free space, replace one partition, or shrink one to make room. It destroys
 # data, so: no default drive, the drive is checked twice, and every download and configuration check
 # happens before anything is touched.
 # Output: "STEP n/N text" marks progress, "ERROR text" explains a failure in plain words.
@@ -24,8 +24,11 @@ partition. Anything not given is asked for.
   --config NAME          heap-desktop (or desktop), heap-server (or server)
   --disk PATH            the drive to install on, for example /dev/nvme0n1
   --disk-mode MODE       whole: erase the drive (default); free: use its unused space and keep
-                         everything else; partition: erase only the partition given by --partition
-  --partition PATH       the partition to replace, for example /dev/nvme0n1p4
+                         everything else; partition: erase only the partition given by --partition;
+                         shrink: make the partition given by --partition smaller, keeping its
+                         files, and install in the room that makes (NTFS, ext4 or btrfs)
+  --partition PATH       the partition to replace or shrink, for example /dev/nvme0n1p4
+  --size GB              with shrink: the room to make for HeapOS (default: half of what can be freed)
   --user NAME            your user name
   --full-name TEXT       your name
   --password-file FILE   first line is the password; the file is deleted after reading
@@ -55,6 +58,7 @@ partition. Anything not given is asked for.
   --answers-sha256 HEX   refuse the answers file unless it has this checksum
 
   --list-disks           print the drives as JSON and change nothing
+  --shrink-info          print how much room --partition can give up, as JSON, and change nothing
   --check                check the options, print the settings and change nothing
 EOF
 }
@@ -69,6 +73,7 @@ config="" disk="" username="" full_name="" password_file="" host_name=""
 timezone="" locale="" keyboard="" encrypt="" luks_file="" accent=""
 nvidia="" auto_login="" auto_update="" nonfree="" extras=""
 ssh="" ssh_password="" key_files=() key_lines=()
+size_gb="" gap_start=""
 disk_mode="" target_part="" new_parts=() esp_id="" root_uuid="" luks_uuid=""
 yes=0 mode=install password="" passphrase="" work="" installing=0 disk_id=""
 answers="" answers_sha="" password_hash="" network_json=null fleet_json=null apps_json='[]' after_install="" hub_password="" fleet_token=""
@@ -82,6 +87,7 @@ parse_args() {
       --disk) need "$@"; disk=$2; shift ;;
       --disk-mode) need "$@"; disk_mode=$2; shift ;;
       --partition) need "$@"; target_part=$2; shift ;;
+      --size) need "$@"; size_gb=$2; shift ;;
       --user) need "$@"; username=$2; shift ;;
       --full-name) need "$@"; full_name=$2; shift ;;
       --password-file) need "$@"; password_file=$2; shift ;;
@@ -113,6 +119,7 @@ parse_args() {
       --answers) need "$@"; answers=$2; shift ;;
       --answers-sha256) need "$@"; answers_sha=$2; shift ;;
       --list-disks) mode=list ;;
+      --shrink-info) mode=shrink-info ;;
       --check) mode=check ;;
       -h|--help) usage; exit 0 ;;
       -*) die "Unknown option: $1" ;;
@@ -151,7 +158,7 @@ disk_filter='
     | select((.size // 0 | tonumber) > 0)
     | [tree] as $all
     | ($tables[.path] // null) as $t
-    | (($t.partitiontable.label? // "") == "gpt") as $gpt
+    | (($t.partitiontable.label? // "") == "gpt" or ($mbr == "1" and ($t.partitiontable.label? // "") == "dos")) as $gpt
     | { path, name, size: (.size | tonumber),
         model: ((.model // "") | gsub("^ +| +$"; "")),
         transport: (.tran // ""),
@@ -171,11 +178,20 @@ disk_filter='
             | ([$all[] | select(.path == $p.node)] | first // {}) as $b
             | { path: $p.node, size: ($p.size * ($t.partitiontable.sectorsize // 512)),
                 fstype: ($b.fstype // ""), label: ($b.label // $p.name // ""),
-                reason: (if (($p.type // "") | ascii_upcase) == "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+                reason: (if (($p.type // "") | ascii_upcase | IN("C12A7328-F81F-11D2-BA4B-00A0C93EC93B", "EF"))
                            then "This is a start-up partition that other systems need."
+                         elif $t.partitiontable.label == "dos" and ((($p.type // "") | ascii_upcase | IN("5", "F", "85", "27"))
+                              or (($p.node | capture("(?<n>[0-9]+)$").n | tonumber) > 4))
+                           then "This kind of partition is left alone. Use free space instead."
                          elif ($p.size * ($t.partitiontable.sectorsize // 512)) < $min
                            then "Too small. At least \($min / 1000000000) GB are needed."
-                         else null end) } ]
+                         else null end),
+                shrink: ((($b.fstype // "") | IN("ntfs", "ext2", "ext3", "ext4", "btrfs", "BitLocker"))
+                         and (($p.type // "") | ascii_upcase | IN("C12A7328-F81F-11D2-BA4B-00A0C93EC93B",
+                              "DE94BBA4-06D1-4D40-A16A-BFD50179D6AC", "E3C9E316-0B5C-4DB8-817D-F92DF00215AE",
+                              "EF", "27", "5", "F", "85") | not)
+                         and (($t.partitiontable.label == "dos" and ($p.node | capture("(?<n>[0-9]+)$").n | tonumber) > 4) | not)
+                         and ($p.size * ($t.partitiontable.sectorsize // 512)) > ($min + 5368709120)) } ]
           else [] end) } ]
   | . as $list
   | map(. as $x
@@ -190,16 +206,21 @@ disk_filter='
           if .reason then .reason
           elif ($others | length) > 0 then "Another drive (\($others | join(", "))) already holds a HeapOS installation. Unplug it first, or install on that one."
           else null end)
-      | (if .reason == null and .whole_reason != null and .free == 0 and (any(.partitions[]; .reason == null) | not)
+      | (if .reason == null and .whole_reason != null and .free == 0 and (any(.partitions[]; .reason == null or .shrink) | not)
          then .reason = .whole_reason else . end)
       | del(.installer, .busy, .readonly, .heap))
 '
 
-read_table() { command -v sfdisk >/dev/null 2>&1 && sfdisk -J "$1" 2>/dev/null; }
+read_table() {
+  command -v sfdisk >/dev/null 2>&1 || { say "ERROR The tool that reads partition tables (sfdisk) is missing." >&2; return 1; }
+  sfdisk -J "$1" 2>/dev/null
+}
+
+min_bytes() { if [ "$config" = heap-server ]; then echo 16000000000; else echo 30000000000; fi; }
 
 list_disks() {
-  local boot min=30000000000 blocks tables='{}' path table
-  [ "$config" = heap-server ] && min=16000000000
+  local boot min blocks tables='{}' path table
+  min=$(min_bytes)
   boot=$(findmnt -n -o SOURCE /iso 2>/dev/null || true)
   if [ -n "$boot" ] && [ -e "$boot" ]; then boot=$(readlink -f "$boot"); fi
   blocks=$(lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,TRAN,RM,RO,LABEL,PARTLABEL,FSTYPE,MOUNTPOINTS) || return 1
@@ -207,7 +228,7 @@ list_disks() {
     table=$(read_table "$path") || continue
     tables=$(jq -c --arg p "$path" --argjson t "$table" '.[$p] = $t' <<<"$tables") || return 1
   done
-  jq -c --arg boot "$boot" --arg iso "$iso_label" --argjson min "$min" --argjson tables "$tables" \
+  jq -c --arg boot "$boot" --arg iso "$iso_label" --argjson min "$min" --argjson tables "$tables" --arg mbr "${lite:-}" \
     "$region_def$disk_filter" <<<"$blocks"
 }
 
@@ -215,13 +236,129 @@ part_path() { # drive number
   case "$1" in *[0-9]) printf '%sp%s' "$1" "$2" ;; *) printf '%s%s' "$1" "$2" ;; esac
 }
 
+# ---- making room -------------------------------------------------------------
+
+# How much of a partition can be given up without losing a file. Sets sh_size and sh_max (bytes), or
+# sh_reason when it cannot be done. Reads only.
+shrink_info() { # partition file-system
+  local part=$1 fs=$2 out min="" block dir rc=0
+  sh_reason="" sh_max=0 sh_size=0
+  case "$fs" in
+    BitLocker) sh_reason="It is encrypted with BitLocker. In Windows, shrink it with Disk Management, then install in the free space."; return ;;
+    ntfs)
+      command -v ntfsresize >/dev/null 2>&1 || { sh_reason="The tool for Windows partitions is missing."; return; }
+      ntfs-3g.probe --readwrite "$part" >/dev/null 2>&1 || rc=$?
+      case "$rc" in
+        0) ;;
+        14) sh_reason="Windows is asleep on it (hibernation or Fast Startup). Start Windows, turn off Fast Startup, then shut down completely."; return ;;
+        *) sh_reason="Windows did not close it properly. Start Windows, shut down completely, and try again."; return ;;
+      esac
+      out=$(ntfsresize --info --no-progress-bar "$part" 2>&1) || {
+        sh_reason="It has errors or was not closed properly. In Windows, run chkdsk /f on it, then shut down completely."; return; }
+      min=$(sed -n 's/^You might resize at \([0-9][0-9]*\) bytes.*/\1/p' <<<"$out" | head -1) ;;
+    ext2|ext3|ext4)
+      block=$(dumpe2fs -h "$part" 2>/dev/null | sed -n 's/^Block size: *//p')
+      out=$(resize2fs -f -P "$part" 2>/dev/null | sed -n 's/^Estimated minimum size of the filesystem: *//p')
+      if [ -n "$block" ] && [ -n "$out" ]; then min=$((out * block)); fi ;;
+    btrfs)
+      dir=$(mktemp -d)
+      if mount -t btrfs -o ro "$part" "$dir" >/dev/null 2>&1; then
+        if [ "$(btrfs filesystem show "$dir" 2>/dev/null | grep -c devid)" -gt 1 ]; then
+          sh_reason="It is part of a file system that spans several partitions."
+        else
+          min=$(btrfs inspect-internal min-dev-size "$dir" 2>/dev/null | awk '{ print $1; exit }')
+        fi
+        umount "$dir" >/dev/null 2>&1 || true
+      fi
+      rmdir "$dir" 2>/dev/null || true
+      [ -z "$sh_reason" ] || return 0 ;;
+    *) sh_reason="This kind of file system cannot be made smaller from here."; return ;;
+  esac
+  case "$min" in ''|*[!0-9]*) sh_reason="How small it can be made could not be read."; return ;; esac
+  sh_size=$(read_table "$disk" | jq -r --arg p "$part" '(.partitiontable.sectorsize // 512) as $ss
+    | .partitiontable.partitions[] | select(.node == $p) | .size * $ss')
+  [ -n "$sh_size" ] || { sh_reason="It is no longer there."; return; }
+  # what stays behind: its files, a tenth more, and 5 GB so that the other system can still update
+  sh_max=$(((sh_size - min - min / 10 - 5368709120) / 1048576 * 1048576))
+  if [ "$sh_max" -lt "$(min_bytes)" ]; then
+    [ "$sh_max" -gt 0 ] || sh_max=0
+    sh_reason="It is too full: $((sh_max / 1000000000)) GB can be freed, and HeapOS needs $(($(min_bytes) / 1000000000)) GB. Delete or move some files first."
+  fi
+}
+
+# The entry of a partition in the drive list; sets disk to its drive.
+find_partition() { # partition
+  local found
+  found=$(list_disks | jq -c --arg p "$1" '[.[] | . as $d | .partitions[] | select(.path == $p) | {disk: $d.path, fstype, shrink}][0] // empty') || return 1
+  [ -n "$found" ] || return 1
+  disk=$(jq -r .disk <<<"$found") part_fs=$(jq -r .fstype <<<"$found") part_shrink=$(jq -r .shrink <<<"$found")
+}
+
+print_shrink_info() {
+  [ -n "$target_part" ] || die "No partition was chosen: give --partition."
+  [ ! -e "$target_part" ] || target_part=$(readlink -f "$target_part")
+  find_partition "$target_part" || die "$target_part is not a partition of a drive in this computer."
+  shrink_info "$target_part" "$part_fs"
+  jq -n --arg path "$target_part" --arg reason "$sh_reason" --argjson size "${sh_size:-0}" --argjson max "${sh_max:-0}" \
+    --argjson min "$(min_bytes)" '{path: $path, size: $size, min_free: $min, max_free: $max, reason: (if $reason == "" then null else $reason end)}'
+}
+
+# Makes the chosen partition's file system, then the partition itself, smaller. The partition keeps its
+# number, start, type and identity, which the other system starts by. Sets gap_start.
+shrink_partition() {
+  local table ss num start old new sectors bytes fs_bytes dir got
+  table=$(read_table "$disk") || die "The partition table of $disk could not be read."
+  ss=$(jq -r '.partitiontable.sectorsize // 512' <<<"$table")
+  num=${target_part##*[!0-9]}
+  start=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .start' <<<"$table")
+  old=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .size' <<<"$table")
+  [ -n "$start" ] && [ -n "$old" ] || die "$target_part is no longer there. Nothing was changed."
+  bytes=$((size_gb * 1000000000))
+  # 2 MiB more than asked for, so that the aligned gap is never smaller
+  sectors=$((old - (bytes + 2097152) / ss))
+  new=$((sectors / (1048576 / ss) * (1048576 / ss)))
+  fs_bytes=$((new * ss - 1048576))
+  sfdisk -d "$disk" > /tmp/heap-partitions.before 2>/dev/null || true
+  say "Making $target_part smaller by $size_gb GB. Do not turn the computer off."
+  case "$part_fs" in
+    ntfs)
+      ntfsresize --no-action --no-progress-bar --size "$fs_bytes" "$target_part" </dev/null >/dev/null ||
+        die "Windows' partition cannot be made that small. Nothing was changed."
+      printf 'y\n' | ntfsresize --no-progress-bar --size "$fs_bytes" "$target_part" >/dev/null ||
+        die "Making $target_part smaller failed. Start Windows and run chkdsk before trying again." ;;
+    ext2|ext3|ext4)
+      got=0; e2fsck -f -p "$target_part" >/dev/null || got=$?
+      [ "$got" -le 1 ] || die "$target_part has errors that need repairing first. Nothing was changed."
+      resize2fs "$target_part" "$((fs_bytes / 1024))K" >/dev/null || die "Making $target_part smaller failed. Its files are still there." ;;
+    btrfs)
+      dir=$(mktemp -d)
+      mount -t btrfs "$target_part" "$dir" || die "$target_part could not be opened. Nothing was changed."
+      btrfs filesystem resize "$fs_bytes" "$dir" >/dev/null || { umount "$dir"; die "Making $target_part smaller failed. Its files are still there."; }
+      umount "$dir"; rmdir "$dir" ;;
+    *) die "$target_part cannot be made smaller. Nothing was changed." ;;
+  esac
+  printf ',%s\n' "$new" | sfdisk --no-reread --no-tell-kernel --wipe never -N "$num" "$disk" >/dev/null 2>&1 ||
+    die "The partition table could not be changed. $target_part still has its old size and all its files."
+  partprobe "$disk" || true
+  udevadm settle
+  got=$(read_table "$disk" | jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | "\(.start) \(.size)"')
+  [ "$got" = "$start $new" ] || die "The partition table was not changed as expected. The old one is in /tmp/heap-partitions.before."
+  gap_start=$((start + new))
+}
+
 # Install beside what is there: makes new partitions in the free space, or where the chosen partition
 # was, and touches nothing else. Arguments are "MiB TYPE NAME" (0 MiB: the rest). Sets new_parts.
 make_partitions() {
   local table first last ss num used spec mib type name from to
+  [ "$disk_mode" != shrink ] || shrink_partition
   table=$(read_table "$disk") || die "The partition table of $disk could not be read."
   ss=$(jq -r '.partitiontable.sectorsize // 512' <<<"$table")
-  if [ "$disk_mode" = partition ]; then
+  if [ "$disk_mode" = shrink ]; then
+    # exactly the room just made, not the largest gap on the drive
+    first=$(jq -r --argjson at "$gap_start" "$region_def"'[regions[] | select(.start >= $at)] | sort_by(.start) | .[0].start // empty' <<<"$table")
+    last=$(jq -r --argjson at "$gap_start" "$region_def"'[regions[] | select(.start >= $at)] | sort_by(.start) | .[0].end // empty' <<<"$table")
+    [ -n "$first" ] || die "The room made on $disk was not found."
+  elif [ "$disk_mode" = partition ]; then
     num=${target_part##*[!0-9]}
     first=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .start' <<<"$table")
     last=$(jq -r --arg p "$target_part" '.partitiontable.partitions[] | select(.node == $p) | .start + .size - 1' <<<"$table")
@@ -286,7 +423,22 @@ check_disk() {
       reason=$(printf '%s' "$entry" | jq -r --arg p "$target_part" 'first(.partitions[] | select(.path == $p) | .reason // "ok") // "missing"')
       [ "$reason" != missing ] && [ -n "$reason" ] || die "$target_part is not a partition of $disk."
       [ "$reason" = ok ] || die "$target_part cannot be replaced. $reason" ;;
-    *) die "--disk-mode is whole, free or partition." ;;
+    shrink)
+      [ "$(printf '%s' "$entry" | jq -r .gpt)" = true ] || die "$disk has no GPT partition table, so nothing can be installed beside what is on it."
+      [ -n "$target_part" ] || die "No partition was chosen: give --partition."
+      [ ! -e "$target_part" ] || target_part=$(readlink -f "$target_part")
+      find_partition "$target_part" && [ "$disk" = "$real" ] || die "$target_part is not a partition of $real."
+      [ "$part_shrink" = true ] || die "$target_part cannot be made smaller. It is too small, a start-up or recovery partition, or a kind that cannot be shrunk."
+      shrink_info "$target_part" "$part_fs"
+      [ -z "$sh_reason" ] || die "$target_part cannot be made smaller. $sh_reason"
+      if [ -z "$size_gb" ]; then
+        size_gb=$((sh_max / 2 / 1000000000))
+        [ "$size_gb" -ge "$(($(min_bytes) / 1000000000))" ] || size_gb=$(($(min_bytes) / 1000000000))
+      fi
+      case "$size_gb" in ''|*[!0-9]*) die "--size is a whole number of GB." ;; esac
+      [ "$((size_gb * 1000000000))" -ge "$(min_bytes)" ] || die "HeapOS needs at least $(($(min_bytes) / 1000000000)) GB."
+      [ "$((size_gb * 1000000000 + 2097152))" -le "$sh_max" ] || die "At most $(((sh_max - 2097152) / 1000000000)) GB can be freed on $target_part." ;;
+    *) die "--disk-mode is whole, free, partition or shrink." ;;
   esac
   disk=$real
   disk_id=$(stable_name "$real")
@@ -559,23 +711,26 @@ ask_missing() {
 
 # Offered only when there is a way to keep what is on the drive.
 ask_disk_mode() {
-  local entry free parts choice real=$disk
+  local entry free parts shrinks choice real=$disk
   [ ! -e "$disk" ] || real=$(readlink -f "$disk")
   entry=$(list_disks | jq -c --arg p "$real" '.[] | select(.path == $p)') || die "The drives could not be listed."
   free=$(jq -r '.free // 0' <<<"$entry")
   parts=$(jq -r '.partitions[]? | select(.reason == null) | "  \(.path)  \(.size / 1000000000 | floor) GB  \(.fstype) \(.label)"' <<<"$entry")
-  if [ "$free" = 0 ] && [ -z "$parts" ]; then disk_mode=whole; return; fi
+  shrinks=$(jq -r '.partitions[]? | select(.shrink) | "  \(.path)  \(.size / 1000000000 | floor) GB  \(.fstype) \(.label)"' <<<"$entry")
+  if [ "$free" = 0 ] && [ -z "$parts" ] && [ -z "$shrinks" ]; then disk_mode=whole; return; fi
   say ""
   say "How should HeapOS use $disk?"
   [ -n "$(jq -r '.whole_reason // empty' <<<"$entry")" ] || say "  w) erase the whole drive"
   [ "$free" = 0 ] || say "  f) use the free space ($((free / 1000000000)) GB) and keep everything that is there"
   [ -z "$parts" ] || say "  p) erase one partition and keep the others"
+  [ -z "$shrinks" ] || say "  s) keep every system: make one partition smaller and install in the room made"
   while true; do
     ask choice "Your choice" ""
     case "$choice" in
       w) [ -z "$(jq -r '.whole_reason // empty' <<<"$entry")" ] && { disk_mode=whole; return; } ;;
       f) [ "$free" != 0 ] && { disk_mode=free; return; } ;;
       p) [ -n "$parts" ] && { disk_mode=partition; break; } ;;
+      s) [ -n "$shrinks" ] && { disk_mode=shrink; ask_shrink "$shrinks"; return; } ;;
     esac
     say "Type one of the letters listed above."
   done
@@ -584,6 +739,27 @@ ask_disk_mode() {
     ask target_part "Partition to replace (type the full path)" ""
     jq -e --arg p "$target_part" 'any(.partitions[]; .path == $p and .reason == null)' <<<"$entry" >/dev/null && return
     say "Type one of the paths listed above."
+  done
+}
+
+ask_shrink() { # the partitions, one per line
+  local max low
+  say "$1"
+  while true; do
+    ask target_part "Partition to make smaller (type the full path)" ""
+    if ! find_partition "$target_part" || [ "$part_shrink" != true ]; then say "Type one of the paths listed above."; continue; fi
+    say "Looking at how much room it can give up..."
+    shrink_info "$target_part" "$part_fs"
+    [ -n "$sh_reason" ] || break
+    say "$sh_reason"
+    ask low "Press Enter to choose another partition, or type q to stop" ""
+    [ "$low" != q ] || die "Stopped. Nothing was changed."
+  done
+  max=$(((sh_max - 2097152) / 1000000000)) low=$(($(min_bytes) / 1000000000))
+  while true; do
+    ask size_gb "Room for HeapOS in GB, from $low to $max" "$((max / 2 > low ? max / 2 : low))"
+    case "$size_gb" in ''|*[!0-9]*) ;; *) [ "$size_gb" -ge "$low" ] && [ "$size_gb" -le "$max" ] && return ;; esac
+    say "Type a number from $low to $max."
   done
 }
 
@@ -606,6 +782,7 @@ load_answers() {
   [ -n "$disk" ] || disk=$(jq_ .disk)
   [ -n "$disk_mode" ] || disk_mode=$(jq_ .disk_mode)
   [ -n "$target_part" ] || target_part=$(jq_ .partition)
+  [ -n "$size_gb" ] || size_gb=$(jq_ .size_gb)
   if [ "$disk" = auto ]; then
     only_disk=$(list_disks | jq -r '[.[] | select(.reason == null and (.removable | not))] | map(.path) | .[]')
     count=$(printf '%s\n' "$only_disk" | grep -c . || true)
@@ -679,6 +856,11 @@ confirm_erase() {
       word=install
       say "HeapOS goes into $(($(jq -r .free <<<"$entry") / 1000000000)) GB of free space. What is on the drive now stays."
       read -r -p "Type $word to go on, or anything else to stop: " typed || typed="" ;;
+    shrink)
+      word=shrink
+      say "$target_part gets $size_gb GB smaller and HeapOS goes into that room. Its files stay."
+      say "Back up first: if the power fails while a partition is being made smaller, it can be damaged."
+      read -r -p "Type $word to go on, or anything else to stop: " typed || typed="" ;;
     partition)
       word=${target_part##*/}
       say "EVERYTHING ON $target_part WILL BE ERASED. The rest of the drive stays. This cannot be undone."
@@ -694,21 +876,62 @@ confirm_erase() {
 # Beside other systems: HeapOS gets its own start-up partition, and a menu that lists the others.
 new_uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f'; }
 
+# The system finder GRUB uses misses some Linux systems (on Alpine, any that lives in a btrfs folder, as
+# Debian and Fedora do), so the menu also hands over to each other system's own start-up program.
+other_starts() {
+  local dev type uuid parent dir name file tmp arch
+  case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=aa64 ;; *) arch=ia32 ;; esac
+  tmp=$(mktemp -d /tmp/heap-esp.XXXXXX) || return 0
+  while read -r dev type uuid; do
+    [ "$type" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] && [ -n "$uuid" ] && [ "$dev" != "${esp:-}" ] || continue
+    parent=$(lsblk -dnpo PKNAME "$dev" 2>/dev/null | head -1)
+    # not the installer's own USB stick
+    [ "$parent" = "$disk" ] || [ "$(lsblk -dno TRAN "$parent" 2>/dev/null)" != usb ] || continue
+    mount -o ro "$dev" "$tmp" 2>/dev/null || continue
+    for dir in "$tmp"/EFI/*/; do
+      name=$(basename "$dir")
+      case "$name" in *[!A-Za-z0-9._\ -]*|[Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]) continue ;; esac
+      # EFI/BOOT is a copy of another entry, unless it is all there is
+      case "$name" in [Bb][Oo][Oo][Tt]) [ "$(ls "$tmp/EFI" | wc -l)" -eq 1 ] || continue ;; esac
+      for file in "shim$arch.efi" "grub$arch.efi" "systemd-boot$arch.efi" "boot$arch.efi"; do
+        [ -f "$dir$file" ] || continue
+        printf "menuentry 'Other system: %s' --class os {\n  insmod part_gpt\n  insmod fat\n  insmod chain\n  search --no-floppy --fs-uuid --set=root %s\n  chainloader \"/EFI/%s/%s\"\n}\n" \
+          "$name" "$uuid" "$name" "$file"
+        break
+      done
+    done
+    umount "$tmp" 2>/dev/null || true
+  done < <(lsblk -rpno NAME,PARTTYPE,UUID 2>/dev/null)
+  rmdir "$tmp" 2>/dev/null || true
+}
+
+add_other_starts() {
+  local entries
+  [ "$disk_mode" != whole ] && [ -d "${HEAP_EFI:-/sys/firmware/efi}" ] || return 0
+  entries=$(other_starts)
+  [ -n "$entries" ] || return 0
+  mkdir -p "$mnt/etc/grub.d"
+  { printf '#!/bin/sh\nexec tail -n +3 "$0"\n'; printf '%s\n' "$entries"; } > "$mnt/etc/grub.d/41_heap_other"
+  chmod 755 "$mnt/etc/grub.d/41_heap_other"
+}
+
 alongside_module() {
-  local mounts="" name
+  local mounts="" name others
+  others=$(other_starts)
   for name in root:/ home:/home nix:/nix; do
     mounts+="  fileSystems.\"${name#*:}\" = { device = \"/dev/disk/by-uuid/$root_uuid\"; fsType = \"btrfs\"; options = [ \"subvol=${name%:*}\" \"compress=zstd\" \"noatime\" ]; };"$'\n'
   done
   cat <<EOF
 # Written by the HeapOS installer: HeapOS shares this drive with other systems.
 { lib, ... }: {
-  heap.diskMode = "$disk_mode";
+  heap.diskMode = "$([ "$disk_mode" = shrink ] && echo free || echo "$disk_mode")";
 $mounts  fileSystems."/boot" = { device = "/dev/disk/by-uuid/${esp_id:0:4}-${esp_id:4:4}"; fsType = "vfat"; options = [ "umask=0077" ]; };
 $([ "$encrypt" != true ] || printf '  boot.initrd.luks.devices.heaproot = { device = "/dev/disk/by-uuid/%s"; allowDiscards = true; };' "$luks_uuid")
   # GRUB, because it can list the systems that start from other partitions (Windows, another Linux)
   boot.loader.systemd-boot.enable = lib.mkForce false;
   boot.loader.grub = { enable = true; efiSupport = true; device = "nodev"; useOSProber = true; configurationLimit = 10; };
   boot.loader.timeout = lib.mkForce 8;
+$([ -z "$others" ] || printf "  boot.loader.grub.extraEntries = ''\n%s\n'';" "$others")
 }
 EOF
 }
@@ -828,6 +1051,14 @@ install_system() {
   { mountpoint -q "$mnt" && mountpoint -q "$mnt/boot"; } || die "The drive was not prepared correctly."
 
   step 5 "Installing HeapOS"
+  # Beside other systems, the start-up menu's search for them runs inside the new system and needs what udev
+  # knows about the drives. /run has to be a mount of its own already, or starting that system covers it.
+  if [ "$disk_mode" != whole ] && [ -d /run/udev ]; then
+    mkdir -p "$mnt/run"
+    mount -t tmpfs -o mode=755 tmpfs "$mnt/run"
+    mkdir -p "$mnt/run/udev"
+    mount --bind /run/udev "$mnt/run/udev"
+  fi
   nixos-install --root "$mnt" --flake "$work#$config" --no-root-passwd --no-channel-copy </dev/null
 
   step 6 "Setting up your account"
@@ -861,6 +1092,7 @@ main() {
   [ -z "$answers" ] || load_answers
 
   if [ "$mode" = list ]; then list_disks; return; fi
+  if [ "$mode" = shrink-info ]; then print_shrink_info; return; fi
 
   if [ "$mode" = check ]; then
     trap on_exit EXIT

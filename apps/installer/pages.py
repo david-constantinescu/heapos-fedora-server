@@ -405,15 +405,22 @@ class Disk(Page):
         modes = model.disk_modes(disk) if disk else []
         if self.choices.disk_mode not in modes:
             self.choices.disk_mode = modes[0] if len(modes) == 1 else None
+        self.partition_row = None
+        self.shrink_rows = []
+        smaller = model.shrinkable_partitions(disk) if disk else []
+        if self.choices.shrink_part not in smaller:
+            self.choices.shrink_part = smaller[0] if smaller else None
         parts = model.usable_partitions(disk) if disk else []
         if self.choices.partition not in parts:
             self.choices.partition = parts[0] if parts else None
-        self.how.set_visible(len(modes) > 1 or modes == ["free"] or modes == ["partition"])
+        self.how.set_visible(len(modes) > 1 or modes not in ([], ["whole"]))
         words = {
             "whole": ("Erase the whole drive", "Every system and file on it is removed."),
             "free": ("Install alongside, in the free space",
                      f"{model.format_size((disk or {}).get('free') or 0)} are free. What is there now stays."),
             "partition": ("Replace one partition", "Only that partition is erased. The others stay."),
+            "shrink": ("Keep everything, and make room",
+                       "One partition is made smaller. Every system and file stays. Back up first."),
         }
         first = None
         for mode in modes:
@@ -436,12 +443,66 @@ class Disk(Page):
             self.partition_row = row
             self.how.add(row)
             self.how_rows.append(row)
+        if "shrink" in modes:
+            chooser = combo_row("Partition to make smaller", [model.partition_title(p) for p in smaller],
+                                smaller.index(self.choices.shrink_part), lambda i: self.shrink_chosen(smaller[i]))
+            self.size_row = Adw.SpinRow.new_with_range(0, 0, 1)
+            self.size_row.set_title("Room for HeapOS (GB)")
+            self.size_row.connect("notify::value", lambda r, _p: self.size_changed(r))
+            self.shrink_rows = [chooser, self.size_row]
+            for row in self.shrink_rows:
+                row.set_sensitive(self.choices.disk_mode == "shrink")
+                self.how.add(row)
+                self.how_rows.append(row)
+            self.limits = None
+            if self.choices.disk_mode == "shrink":
+                self.look()
+
+    def shrink_chosen(self, part):
+        self.choices.shrink_part = part
+        if self.choices.disk_mode == "shrink":
+            self.look()
+
+    def look(self):
+        """Asks the engine how much the chosen partition can give up (it reads the whole file system)."""
+        part = self.choices.shrink_part["path"]
+        config = self.choices.config
+        self.limits = None
+        self.size_row.set_subtitle("Looking at how much room it can give up...")
+        self.changed()
+        in_thread(lambda: system.shrink_info(config, part), lambda result: self.looked(part, result))
+
+    def looked(self, part, result):
+        info, error = result
+        if not self.shrink_rows or not self.choices.shrink_part or self.choices.shrink_part["path"] != part:
+            return
+        reason = error or info.get("reason")
+        if reason:
+            self.size_row.set_subtitle(reason)
+            self.limits = None
+        else:
+            low = info["min_free"] // 10 ** 9
+            high = (info["max_free"] - 2097152) // 10 ** 9
+            self.limits = (low, high)
+            wanted = self.choices.size_gb if low <= self.choices.size_gb <= high else max(low, high // 2)
+            self.size_row.get_adjustment().configure(wanted, low, high, 1, 10, 0)
+            self.choices.size_gb = wanted
+            self.size_row.set_subtitle(f"From {low} to {high} GB can be freed.")
+        self.changed()
+
+    def size_changed(self, row):
+        if getattr(self, "limits", None):
+            self.choices.size_gb = int(row.get_value())
 
     def mode_toggled(self, check, mode):
         if check.get_active():
             self.choices.disk_mode = mode
-            if "partition" in model.disk_modes(self.choices.disk):
+            if self.partition_row:
                 self.partition_row.set_sensitive(mode == "partition")
+            for row in self.shrink_rows:
+                row.set_sensitive(mode == "shrink")
+            if mode == "shrink":
+                self.look()
             self.changed()
 
     def part_chosen(self, part):
@@ -508,6 +569,8 @@ class Disk(Page):
             self.changed()
 
     def ready(self):
+        if self.choices.disk_mode == "shrink" and not getattr(self, "limits", None):
+            return False
         return not self.loading and self.choices.disk is not None and self.choices.disk_mode is not None
 
 
@@ -782,7 +845,11 @@ class Review(Page):
             self.rows.append(row)
         mode = self.choices.disk_mode
         self.warning.set_visible(mode != "free")
-        if mode == "partition":
+        if mode == "shrink":
+            self.warning_title.set_label(f"{self.choices.shrink_part['path']} will be made smaller")
+            self.warning_body.set_label("Its files stay. Back up first: if the power fails while this happens, "
+                                        "the partition can be damaged.")
+        elif mode == "partition":
             self.warning_title.set_label(f"{self.choices.partition['path']} will be erased")
             self.warning_body.set_label("Everything on this partition will be gone. This cannot be undone.")
         else:
@@ -799,13 +866,17 @@ class Review(Page):
         if mode == "partition":
             heading, action = "Replace the partition and install?", "Erase and install"
             body = f"{self.choices.partition['path']} on {name} will be erased now."
+        elif mode == "shrink":
+            heading, action = "Make room and install?", "Install"
+            body = (f"{self.choices.shrink_part['path']} on {name} will be made {self.choices.size_gb} GB smaller. "
+                    "What is on it stays. Do not turn the computer off while this happens.")
         elif mode == "free":
             heading, action = "Install alongside?", "Install"
             body = f"HeapOS will use the free space on {name}. What is there now stays."
         dialog = Adw.AlertDialog(heading=heading, body=body)
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("erase", action)
-        dialog.set_response_appearance("erase", Adw.ResponseAppearance.SUGGESTED if mode == "free"
+        dialog.set_response_appearance("erase", Adw.ResponseAppearance.SUGGESTED if mode in ("free", "shrink")
                                        else Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")

@@ -37,7 +37,7 @@ Terminal is `foot`, files is `thunar` (Ptyxis and Nautilus are too heavy for 512
 ## Not done / known gaps
 
 * The Store (`apps/store/system.py`) still reads the package list as on Fedora (rpm); on Lite it will not show apk apps.
-* The installer (`heap-installer`) is the Fedora/NixOS one and needs `heap-install`, which Lite does not have: Lite is a live image for now, there is no install-to-disk, and the live system opens no installer window.
+* Installing to disk: `heap-install` ("install heapos" in the menu) is the text installer every edition shares, with Lite's own steps in `lite/installer/`. It installs from the stick without internet, on UEFI and BIOS computers, beside another system too. The graphical installer is not on Lite.
 * `heap-apps` is the launcher, not the nwg-drawer grid; `heap-super` therefore toggles the launcher.
 * Lock screen and idle use `swaylock`/`swayidle`, not hyprlock/hypridle.
 * Control Center items that need systemd (night light and screen recording use the `systemd-run` stand-in) are unchecked.

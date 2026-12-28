@@ -23,6 +23,9 @@ install:
   # use: free              # install into unused space and keep what is there (default: whole, which erases)
   # use: partition         # or replace one partition and keep the others:
   # partition: /dev/sda3
+  # use: shrink            # or make a partition smaller, keeping its files, and install in the room:
+  # partition: /dev/sda3
+  # size_gb: 60            # default: half of what can be freed
   encrypt: false
 hostname: rack-1
 user: admin

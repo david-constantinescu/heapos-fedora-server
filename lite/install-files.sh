@@ -51,6 +51,16 @@ cp "$src/apps/settings/icon.svg" "$icons/org.heapos.Settings.svg"
 cp "$src/apps/store/data/heap-store.svg" "$icons/heap-store.svg"
 cp "$src/apps/welcome/icon.svg" "$icons/heap-welcome.svg"
 
+# the installer: the engine every edition shares, with Lite's own steps after it
+{ sed '/^main "\$@"$/d' "$src/scripts/install.sh"; cat "$src/lite/installer/install-system.sh"; echo 'main "$@"'; } \
+  > "$root/usr/libexec/heapos/heap-install.sh"
+install -m755 "$src/lite/installer/heap-install" "$root/usr/bin/heap-install"
+mkdir -p "$root/etc/heap"
+cp "$src/lite/packages.txt" "$root/etc/heap/packages-base"
+cp "$src/lite/packages-extra.txt" "$root/etc/heap/packages-extra"
+cp "$src/lite/packages-install.txt" "$root/etc/heap/packages-install"
+entry org.heapos.Installer "install heapos" "Put HeapOS Lite on this computer" "foot -e heap-install" drive-harddisk "System"
+
 # settings, commands and services of the Lite edition
 cp -r "$src/lite/files/." "$root/"
 install -m755 "$src/lite/scripts/helper.sh" "$root/usr/bin/heap-helper"

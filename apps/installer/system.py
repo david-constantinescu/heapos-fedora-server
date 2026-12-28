@@ -53,6 +53,17 @@ def list_disks(config):
         return [], "The drives could not be listed: the answer was not understood."
 
 
+def shrink_info(config, partition):
+    """How much room a partition can give up: (answer, error message)."""
+    ok, output = run(engine_command(["--shrink-info", "--config", config, "--partition", partition]), timeout=300)
+    if not ok:
+        return None, output or "The partition could not be looked at."
+    try:
+        return json.loads(output), ""
+    except ValueError:
+        return None, "The partition could not be looked at: the answer was not understood."
+
+
 # ---- network ----------------------------------------------------------------------------------
 
 def is_online():

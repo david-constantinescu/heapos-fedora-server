@@ -19,6 +19,8 @@ btrfs-progs
 cryptsetup
 dosfstools
 e2fsprogs
+ntfs-3g
+ntfsprogs
 parted
 gdisk
 rsync

@@ -422,13 +422,18 @@ def normalize(raw, fetch_keys=None):
         problems.append("install.disk must be a path starting with /dev/ (for example /dev/sda), or 'auto'.")
     s["disk"] = disk
     use = inst.get("use") or "whole"
-    if use not in ("whole", "free", "partition"):
-        problems.append("install.use must be whole, free or partition.")
+    if use not in ("whole", "free", "partition", "shrink"):
+        problems.append("install.use must be whole, free, partition or shrink.")
     part = inst.get("partition")
-    if use == "partition" and not str(part or "").startswith("/dev/"):
-        problems.append("install.partition must be a path like /dev/sda3 when install.use is partition.")
+    if use in ("partition", "shrink") and not str(part or "").startswith("/dev/"):
+        problems.append("install.partition must be a path like /dev/sda3 when install.use is %s." % use)
+    size = inst.get("size_gb")
+    if size is not None and (isinstance(size, bool) or not str(size).isdigit() or int(size) < 1):
+        problems.append("install.size_gb must be a whole number of GB.")
+        size = None
     s["disk_mode"] = use
-    s["partition"] = part if use == "partition" else None
+    s["partition"] = part if use in ("partition", "shrink") else None
+    s["size_gb"] = int(size) if use == "shrink" and size is not None else None
     if inst.get("confirm_erase") is not True:
         problems.append("install.confirm_erase must be true: an unattended install erases the drive and asks nothing.")
     s["encrypt"] = bool(inst.get("encrypt", False))

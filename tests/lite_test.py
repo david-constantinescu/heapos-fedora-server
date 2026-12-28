@@ -311,9 +311,11 @@ class BootFixes(unittest.TestCase):
         self.assertIn("hwclock", "\n".join(lines))
         self.assertNotIn("swclock", "\n".join(lines))
 
-    def test_no_installer_without_an_install_engine(self):
+    def test_the_installer_is_the_shared_engine_in_a_terminal(self):
+        files = self.read("lite/install-files.sh")
         self.assertNotIn("heap-installer", self.read("lite/files/etc/xdg/labwc/autostart"))
-        self.assertNotIn("heap-installer", self.read("lite/install-files.sh"))
+        self.assertIn("scripts/install.sh", files)
+        self.assertIn("lite/installer/install-system.sh", files)
 
     def test_the_browser_is_on_the_disc_but_not_installed_at_start(self):
         world = self.read("lite/packages.txt").split()

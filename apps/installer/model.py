@@ -355,7 +355,13 @@ def disk_modes(disk):
         modes.append("free")
     if usable_partitions(disk):
         modes.append("partition")
+    if shrinkable_partitions(disk):
+        modes.append("shrink")
     return modes
+
+
+def shrinkable_partitions(disk):
+    return [p for p in disk.get("partitions") or [] if p.get("shrink")]
 
 
 def usable_partitions(disk):
@@ -390,13 +396,15 @@ def default_host(config):
 class Choices:
     """What the user picked. Passwords are never written to the saved state."""
 
-    SAVED = ["config", "disk", "disk_mode", "partition", "user", "full_name", "hostname", "timezone", "locale", "keyboard",
+    SAVED = ["config", "disk", "disk_mode", "partition", "shrink_part", "size_gb", "user", "full_name", "hostname", "timezone", "locale", "keyboard",
              "accent", "encrypt", "auto_login", "auto_update", "nvidia", "nonfree", "ssh", "extras"]
 
     def __init__(self):
         self.config = DESKTOP
         self.disk = None            # a dict from heap-install --list-disks; never preselected
-        self.disk_mode = None       # "whole", "free" or "partition"
+        self.disk_mode = None       # "whole", "free", "partition" or "shrink"
+        self.shrink_part = None     # for "shrink": one of disk["partitions"]
+        self.size_gb = 0            # for "shrink": the room made for HeapOS
         self.partition = None       # for "partition": one of disk["partitions"]
         self.user = ""
         self.full_name = ""
@@ -460,6 +468,8 @@ class Choices:
         ]
         if self.disk_mode == "partition":
             args += ["--partition", self.partition["path"]]
+        if self.disk_mode == "shrink":
+            args += ["--partition", self.shrink_part["path"], "--size", str(self.size_gb)]
         if self.encrypt:
             args += ["--luks-file", luks_file]
         return args
@@ -469,6 +479,8 @@ class Choices:
             return "In the free space, keeping what is there"
         if self.disk_mode == "partition" and self.partition:
             return f"Replaces {self.partition['path']}, keeping the rest"
+        if self.disk_mode == "shrink" and self.shrink_part:
+            return f"Makes {self.shrink_part['path']} {self.size_gb} GB smaller, keeping everything"
         return "Erases the whole drive"
 
     def summary(self):

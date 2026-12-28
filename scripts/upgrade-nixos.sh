@@ -48,7 +48,8 @@ say "Checking this computer"
 command -v nix >/dev/null || die "nix is not installed."
 command -v git >/dev/null || die "git is needed. Add it to your configuration (environment.systemPackages = [ pkgs.git ]) and try again."
 command -v jq >/dev/null || die "jq is needed. Run: nix shell nixpkgs#jq -c $0 $*"
-if [ -f /etc/nixos/flake.nix ]; then
+# (HeapOS's own link there is not someone else's flake: the check below answers for it)
+if [ -f /etc/nixos/flake.nix ] && [ "$(readlink -f /etc/nixos/flake.nix)" != "$dir/flake.nix" ]; then
   die "This system is already built from a flake (/etc/nixos/flake.nix), so it is yours to extend. Add HeapOS as an input and its modules to your system instead:
    inputs.heapos.url = \"github:david-constantinescu/heapos-nix-desktop\";   # or heapos-nix-server
    modules = [ heapos.nixosModules.base heapos.nixosModules.server heapos.nixosModules.desktop ... ];"

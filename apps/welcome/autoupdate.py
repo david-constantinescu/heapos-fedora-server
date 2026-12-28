@@ -16,6 +16,8 @@ from pathlib import Path
 
 FEDORA = os.path.exists("/usr/share/heapos/edition")  # which edition of HeapOS this is
 RPM_DATABASE = "/usr/lib/sysimage/rpm/rpmdb.sqlite"
+if os.path.exists("/var/lib/dpkg/status") and FEDORA:  # the Debian edition keeps its list here
+    RPM_DATABASE = "/var/lib/dpkg/status"
 HOUR = 3600
 AFTER_SUCCESS = 20 * HOUR     # "once a day", with room for the timer's random delay
 AFTER_FAILURE = 6 * HOUR

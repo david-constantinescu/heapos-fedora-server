@@ -10,7 +10,7 @@ This is an early release: try it on a spare machine first. The installer can era
 
 To build the installer yourself: `cd fedora && ./build-server.sh` (needs Docker)
 
-HeapOS also comes as desktop and NixOS editions, plus Lite for old computers. All the source is in [david-constantinescu/heap](https://github.com/david-constantinescu/heap).
+HeapOS also comes as desktop and server editions on NixOS, Fedora and Debian, plus Lite for old computers. All the source is in [david-constantinescu/heap](https://github.com/david-constantinescu/heap).
 
 
 ## Licence

@@ -1,0 +1,4 @@
+# On the disc, but not installed while the computer starts: they are 400 MB of the 1 GB a live system holds in memory.
+# A computer with 2 GB or more installs them by itself once it is up; a smaller one can with "heap install".
+firefox
+webkit2gtk-6.0

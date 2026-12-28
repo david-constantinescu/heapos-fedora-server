@@ -30,6 +30,7 @@ SHORTCUTS = [
         (["Ctrl", "Q"], "Quit the app too, whichever app it is"),
         (["Ctrl", "W"], "Close the tab, or the window when the app has no tabs"),
         (["Super", "W"], "Close this window (Alt + F4 does the same)"),
+        (["Super", "B"], "Open your web browser"),
         (["Super", "F"], "Full screen (Fn + F does the same)"),
         (["Super", "V"], "Switch between floating and tiled"),
         (["Alt", "Tab"], "Switch apps: hold, press Tab, let go (Super + Tab does the same)"),

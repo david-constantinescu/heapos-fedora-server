@@ -9,5 +9,5 @@ profile_heap() {
 	kernel_cmdline="console=tty0 console=ttyS0,115200 root_size=90%"
 	hostname="heaplite"
 	apkovl="genapkovl-heap.sh"
-	apks="$apks $(grep -v '^#' /home/build/packages.txt | tr '\n' ' ')"
+	apks="$apks $(cat /home/build/packages.txt /home/build/packages-extra.txt | grep -v '^#' | tr '\n' ' ')"
 }

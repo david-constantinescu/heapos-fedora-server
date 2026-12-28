@@ -15,6 +15,8 @@ dbus-x11
 doas
 seatd
 agetty
+# a login with PAM, so the automatic sign-in is an elogind session (the password window needs one)
+util-linux-login
 chrony
 # graphics and compositor (software rendering works: pixman)
 labwc
@@ -62,6 +64,4 @@ curl
 nano
 btop
 # browser, ad blocking and Apple web apps
-firefox
 dnsmasq
-webkit2gtk-6.0

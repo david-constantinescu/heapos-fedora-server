@@ -17,12 +17,12 @@ chmod 777 "$out"   # the build user inside the container (another uid under root
   rm -rf overlay && mkdir overlay
   sh /src/lite/install-files.sh /home/build/overlay
   sudo chown -R root:root overlay
-  cp /src/lite/packages.txt packages.txt
+  cp /src/lite/packages.txt /src/lite/packages-extra.txt .
   cp /src/lite/mkimg.heap.sh /src/lite/genapkovl-heap.sh aports/scripts/
   # the check for names Alpine does not have, before the long part
   sudo apk update -q
   missing=0
-  for p in $(grep -v "^#" packages.txt); do
+  for p in $(cat packages.txt packages-extra.txt | grep -v "^#"); do
     [ -n "$(apk search -e "$p")" ] || { echo "NOT IN ALPINE: $p"; missing=1; }
   done
   [ "$missing" = 0 ] || { echo "fix packages.txt"; exit 1; }

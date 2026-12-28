@@ -1,0 +1,4 @@
+# the stick HeapOS Lite runs from is already in use: trying to mount it only shows an error
+device_config:
+  - id_label: "alpine-heap lite*"
+    ignore: true

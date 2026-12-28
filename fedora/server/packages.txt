@@ -1,6 +1,8 @@
 # The HeapOS Server image for Fedora: no desktop, no graphics stack, nothing for laptops.
 [base]
 @core
+# the language chosen at install must exist, or every login complains
+glibc-all-langpacks
 kernel
 kernel-modules-extra
 linux-firmware

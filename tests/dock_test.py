@@ -78,7 +78,7 @@ class Windows(Base):
         import names
         text = "[Desktop Entry]\nName=Text Editor\nName[ro]=Editor de text\nExec=x\n[Desktop Action new]\nName=New Window\n"
         self.assertEqual(names.rename(text, "org.gnome.TextEditor"),
-                         "[Desktop Entry]\nName=textedit\nExec=x\n[Desktop Action new]\nName=New Window\n")
+                         "[Desktop Entry]\nKeywords=Text Editor;\nComment=Text Editor\nName=textedit\nExec=x\n[Desktop Action new]\nName=New Window\n")
 
     def test_dots_raising_and_cycling(self):
         windows = [window("a", "0x1", 0), window("a", "0x2", 5), window("a", "0x3", 2)]
@@ -207,6 +207,34 @@ class Controls(unittest.TestCase):
         self.assertEqual(controls.resize(layout, "wifi")["shown"][0], ["wifi", 1])
         self.assertEqual(controls.resize(layout, "display")["shown"][1], ["display", 4])
         self.assertEqual(self.names(layout), ["wifi", "display", "night"])  # the original is left alone
+
+
+class Session(unittest.TestCase):
+    def test_what_was_open_comes_back(self):
+        import session
+        groups = {"firefox": [window("firefox", "0x1", 3), window("firefox", "0x2", 0)],
+                  "org.gnome.Nautilus": [dict(window("n", "0x3", 1), workspace={"id": 2}, at=[1, 2], size=[3, 4]),
+                                         window("n", "0x4", 2)],
+                  "unknown": [window("u", "0x5", 4)]}
+        saved = session.snapshot(groups, lambda a: a != "unknown")
+        self.assertEqual(saved[-1]["app"], "firefox")  # used last, so opened on top
+        self.assertEqual(saved[-2], {"app": "org.gnome.Nautilus", "workspace": 2, "at": [1, 2], "size": [3, 4]})
+        started = session.launches(saved, lambda a: True)
+        self.assertEqual(sorted(started), ["firefox", "org.gnome.Nautilus", "org.gnome.Nautilus"])
+        placing = session.Placing(saved)
+        self.assertEqual(len(placing.match(groups)), 4)
+        self.assertEqual(placing.match(groups), [])
+
+    def test_saved_whole_and_started_once_a_login(self):
+        import session
+        with tempfile.TemporaryDirectory() as root:
+            file = session.path({"HOME": root})
+            session.save(file, [{"app": "code"}])
+            self.assertEqual(session.load(file), [{"app": "code"}])
+            env = {"XDG_RUNTIME_DIR": root, "HYPRLAND_INSTANCE_SIGNATURE": "one"}
+            self.assertTrue(session.first_start(env))
+            self.assertFalse(session.first_start(env))
+            self.assertTrue(session.first_start(dict(env, HYPRLAND_INSTANCE_SIGNATURE="two")))
 
 
 if __name__ == "__main__":

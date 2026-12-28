@@ -1,12 +1,20 @@
 #!/bin/sh
-# heap-keep PROGRAM [ARGS]: run it, and again a second after it ends (until the session does).
+# heap-keep PROGRAM [ARGS]: run it, and again shortly after it ends (until the session does).
 # "polkit-agent" is the password window.
 if [ "$1" = polkit-agent ]; then
   for agent in /usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1; do
     [ -x "$agent" ] && set -- "$agent" && break
   done
 fi
+wait=1
 while :; do
+  start=$(date +%s)
   "$@"
-  sleep 1
+  # one that keeps ending at once waits longer each time (up to a minute), so it cannot keep an old processor busy
+  if [ $(($(date +%s) - start)) -lt 10 ]; then
+    [ $wait -lt 60 ] && wait=$((wait * 2))
+  else
+    wait=1
+  fi
+  sleep $wait
 done

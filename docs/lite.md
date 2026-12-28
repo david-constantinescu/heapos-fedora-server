@@ -37,35 +37,49 @@ Terminal is `foot`, files is `thunar` (Ptyxis and Nautilus are too heavy for 512
 ## Not done / known gaps
 
 * The Store (`apps/store/system.py`) still reads the package list as on Fedora (rpm); on Lite it will not show apk apps.
-* The installer (`heap-installer`) is the Fedora/NixOS one: Lite is a live image for now, there is no install-to-disk.
+* The installer (`heap-installer`) is the Fedora/NixOS one and needs `heap-install`, which Lite does not have: Lite is a live image for now, there is no install-to-disk, and the live system opens no installer window.
 * `heap-apps` is the launcher, not the nwg-drawer grid; `heap-super` therefore toggles the launcher.
 * Lock screen and idle use `swaylock`/`swayidle`, not hyprlock/hypridle.
 * Control Center items that need systemd (night light and screen recording use the `systemd-run` stand-in) are unchecked.
 * Package names in `lite/packages.txt` are Alpine 3.22 names written from memory; `build.sh` checks them before building and stops on any that do not exist.
 
-## Status (2026-12-19)
+## Status (2026-12-20)
 
-An ISO has been built (`lite/build.sh`, Alpine 3.22, x86-64, 518 MB) and booted in QEMU with KVM on david-heap (one CPU,
-`-m 1024`). The Alpine installation of HeapOS Lite **is not finished**: the numbers below come from the first image plus
-fixes tried by hand inside the running VM. The image with those fixes built in was started but not finished (david-heap
-suspended during the build), so it has not been booted.
+The image (`lite/build.sh`, Alpine 3.22, x86-64, 672 MB; commit `5e9d11c`) builds in about 30 minutes on a 4-core laptop
+(2 cores, low priority) and boots to the HeapOS desktop in QEMU with KVM (one CPU, headless; a report is written to the
+serial port 90 s after boot). It is a **live** system only: the root is a tmpfs filled from the disc at every start, so the
+size of the installed packages is memory that is gone before anything runs.
 
-What was learned from real boots:
+| Memory | Result | Idle `used` | Files in RAM | `available` |
+| --- | --- | --- | --- | --- |
+| 2048 MB | boots to the desktop; the browser installs itself from the disc after the start | 179 MB | 1082 MB | 578 MB |
+| 1024 MB | **boots to the desktop** (bar, wallpaper, dock, polkit agent, notifications; screenshot taken) | 167 MB | 661 MB | 34 MB (483 MB zram swap) |
+| 768 MB | kernel panic ("system is deadlocked on memory") at 86% of unpacking the packages | – | – | – |
+| 512 MB | kernel panic in the first seconds of unpacking | – | – | – |
 
-| Finding | Consequence |
+So the live image runs on **1 GB, with almost nothing to spare**; below that it cannot start. Where the memory goes: the
+installed system is about 1030 MiB, of which Firefox 233, LLVM (needed by Mesa) 170, Mesa 137 and WebKitGTK 118. The
+browser and WebKitGTK (about 417 MiB with what only they need) are therefore on the disc but not installed while starting
+(`lite/packages-extra.txt`); `etc/local.d/30-heap-extras.start` installs them in the background when the computer has
+1.8 GB or more. An earlier image that installed them at start needed 1.5 GB (1536 MB: 79 MB available) and panicked at 1024 MB.
+The 400 MB or so that remains (Mesa and LLVM, GTK 4, Python, fonts) is the desktop itself: to go below 1 GB the system must
+be installed to disk (squashfs or ext4 root) and not live in RAM. That has not been built.
+
+Faults found by booting, and fixed in the image:
+
+| Fault | Fix |
 | --- | --- |
-| The first ISO booted to a console login but had **no desktop**: the apkovl did not list the packages (`/etc/apk/world`), so nothing from `packages.txt` was installed, and `modloop` was not in the boot runlevel (no kernel modules, so no `/dev/dri`, no `/dev/input`). | Fixed in `genapkovl-heap.sh` (world file, modloop, udev). |
-| With the whole package set installed by hand, the HeapOS bar came up on labwc with the pixman renderer at **1024 MB**: wallpaper, bar, Wi-Fi and sound icons, clock (screenshot taken with QEMU's `screendump`). | The dock, labwc config and cairo renderer work together. |
-| The live system keeps its root in RAM (tmpfs), 50% of memory by default (483 MB at 1024 MB). The desktop needs **about 640 MB** installed (mesa pulls in LLVM, 170 MB; GTK 4, Python and GStreamer's libraries are most of the rest). | It does not fit at 1024 MB without `root_size=90%` (added), and then the files alone use about two thirds of the memory. At 512 MB the live image cannot hold the desktop at all. **A usable Lite needs to be installed to disk** (squashfs or ext4 root), which has not been built. |
-| Memory with the desktop running at 1024 MB (root tmpfs 644 MB, hand-started session): `used` 153 MB, `buff/cache` ~700 MB, `available` 70 MB. | Idle processes are small (labwc and the bar a few tens of MB); the files in RAM are the problem, not the programs. |
-| `lswt -j` prints the window identifier unquoted, so it is not valid JSON; neither `lswt` output says which window is active; `lswt -w` only prints plain lines. | `apps/dock/labwc.py` now reads `lswt -c ait`, asks `wlrctl toplevel find ... state:active` for the active window, and watches `lswt -w` (focus changes are picked up by a three-second look). Tested on the Mac with the real output format; **not yet run again against labwc after the rewrite**. |
-| Missing from the package set: a polkit agent (`polkit-gnome` added), GSettings schemas (`gsettings-desktop-schemas`, `dconf` added). | Added. |
+| First ISO booted to a text login with no desktop: no `/etc/apk/world`, no `modloop`. | Fixed in `genapkovl-heap.sh`. |
+| The polkit password agent restarted every second ("No session for pid"): the automatic sign-in used BusyBox `login`, which makes no elogind session. | `util-linux-login` (PAM) in `packages.txt`; `loginctl` now shows a session on seat0 and the agent stays up. `heap-keep` also waits longer after a program that keeps ending at once. |
+| The clock showed 23 July 2025: `swclock` overrode the real-time clock. | `hwclock` in the boot runlevel. |
+| The live system opened the graphical installer, which cannot install Lite (no `heap-install`). | Not started, and no installer entry on Lite. |
+| `lswt -j` is not valid JSON and no `lswt` output names the active window. | `apps/dock/labwc.py` reads `lswt -c ait`. Run against the real labwc: the window list and the dock's client list show the open window (checked with the installer window). The active-window lookup through `wlrctl ... state:active` was only checked by hand before the rewrite. |
+| Missing: polkit agent, GSettings schemas. | `polkit-gnome`, `gsettings-desktop-schemas`, `dconf` added. |
 
-| Memory | Boots | Idle used | What failed |
-| --- | --- | --- | --- |
-| 1024 MB | boots to the bar (hand-assisted, see above) | 153 MB used + 644 MB of files in RAM | first image had no desktop; see above |
-| 512 MB | not tried | – | expected: the files do not fit in RAM |
+Still seen, not fixed: in QEMU, `udiskie` tries to mount the virtual floppy and shows a "Job failed" notice (real
+computers without a floppy drive do not); `xdg-open` is missing (udiskie cannot open a file browser); `nm-applet` prints
+GTK warnings; the clock is UTC because no time zone is set.
 
-Lite is therefore **not offered on the download page**. Next steps, in order: finish and boot the image with the fixes,
-measure again at 1024 MB, then build the install-to-disk path (`setup-disk` into a squashfs or ext4 root) and measure
-that at 1024 and 512 MB; those are the numbers that matter for old computers.
+Lite is **not offered on the download page**: it only starts with 1 GB or more. Next steps: the install-to-disk path
+(`setup-disk` into a squashfs or ext4 root, with its own `heap-install`), measured at 1024 and 512 MB, and a time zone
+choice.

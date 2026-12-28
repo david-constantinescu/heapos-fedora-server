@@ -51,6 +51,7 @@ class Wizard:
 
         self.heading = Adw.WindowTitle(title="install heapos", subtitle="")
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        header.add_css_class("keep")   # holds the step's name: not a mere title bar
         header.set_title_widget(self.heading)
 
         self.back_button = pages.button("Back", self.go_back, "pill", center=False)

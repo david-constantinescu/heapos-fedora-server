@@ -7,12 +7,11 @@ heap-keep mako &
 heap-keep polkit-agent &
 heap-keep heap-dock &
 heap-keep nm-applet --indicator &
-heap-keep udiskie --no-tray &
+heap-keep udiskie --no-tray -c /etc/xdg/udiskie/config.yml &
 command -v cliphist >/dev/null && wl-paste --watch cliphist store &
 heap-apps --daemon &
-if [ -e /etc/heap-live ]; then
-  heap-installer &
-else
+# the live system opens no installer: Lite has no install engine (heap-install) yet
+if [ ! -e /etc/heap-live ]; then
   swayidle -w timeout 300 'swaylock -f -c 1c1c1e' timeout 600 'loginctl suspend' &
   heap-welcome --if-first-run &
 fi

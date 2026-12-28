@@ -21,15 +21,30 @@ sponsor=$(get sponsorblock.xpi https://addons.mozilla.org/firefox/downloads/file
 policy() { # uBlock-address SponsorBlock-address
   cat <<EOF
 {"policies": {
+  "NoDefaultBookmarks": true,
+  "SearchEngines": {"Default": "DuckDuckGo"},
   "ExtensionSettings": {
     "uBlock0@raymondhill.net": {"installation_mode": "normal_installed", "install_url": "$1"},
     "sponsorBlocker@ajay.app": {"installation_mode": "normal_installed", "install_url": "$2"}
   },
-  "Preferences": {"media.ffmpeg.vaapi.enabled": {"Value": true, "Status": "default"}}
+  "Preferences": {"media.ffmpeg.vaapi.enabled": {"Value": true, "Status": "default"},
+    "browser.startup.page": {"Value": 3, "Status": "default"}}
 }}
 EOF
 }
 policy "$ublock" "$sponsor" > "$root/etc/firefox/policies/policies.json"
+# the bookmarks bar shows only once there is something on it (scripts/firefox-autoconfig.js). Fedora's Firefox is
+# already there, found by its application.ini; Lite's is installed later, into usr/lib/firefox.
+here=$(cd "$(dirname "$0")" && pwd)
+for app in "$root/usr/lib/firefox" "$root"/usr/lib*/firefox*; do
+  if [ "$app" != "$root/usr/lib/firefox" ] && [ ! -e "$app/application.ini" ]; then continue; fi
+  mkdir -p "$app/defaults/pref"
+  cp "$here/firefox-autoconfig.js" "$app/heapos.cfg"
+  printf '%s\n' '// HeapOS' 'pref("general.config.filename", "heapos.cfg");' \
+    'pref("general.config.obscure_value", 0);' 'pref("general.config.sandbox_enabled", false);' \
+    > "$app/defaults/pref/heapos-autoconfig.js"
+done
+
 # a Flatpak Firefox cannot see the files above: it has its own place for these rules
 flatpak=$root/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/$(uname -m)/stable/policies
 mkdir -p "$flatpak"

@@ -1,21 +1,34 @@
 {
-  "description": "Tools for CTF competitions and the cybersecurity olympiad: web, networking, reverse engineering, binary exploitation, forensics, steganography, cryptography and password cracking, plus wordlists. About 8 GB.",
+  "description": "Tools for CTF competitions and the cybersecurity olympiad: web, networking, reverse engineering, binary exploitation, forensics, steganography, cryptography and password cracking, plus wordlists. Several GB. On Fedora, run heap-ctf-extras afterwards for Ghidra, Burp, ZAP, sqlmap, nikto and SecLists.",
   "nix": [
     "nmap", "masscan", "wireshark", "wireshark-cli", "tcpdump", "netcat-openbsd", "socat", "openssl", "openvpn", "proxychains", "sshuttle", "tor",
     "burpsuite", "zap", "mitmproxy", "sqlmap", "gobuster", "ffuf", "feroxbuster", "wfuzz", "dirb", "nikto", "whatweb", "wpscan", "sslscan", "testssl",
-    "hydra", "john", "hashcat", "hashid", "crunch", "cewl", "fcrackzip", "pdfcrack",
+    "thc-hydra", "medusa", "john", "hashcat", "hashid", "crunch", "cewl", "fcrackzip", "pdfcrack",
     "metasploit", "enum4linux-ng", "smbmap", "nbtscan", "dnsrecon", "amass", "aircrack-ng", "bettercap",
-    "ghidra", "radare2", "cutter", "gdb", "gef", "ltrace", "strace", "checksec", "upx", "nasm", "gcc", "gnumake", "ropgadget", "one_gadget", "imhex", "jadx", "apktool",
-    "binwalk", "foremost", "sleuthkit", "testdisk", "volatility3", "exiftool", "exiv2", "steghide", "stegseek", "zbar", "pngcheck", "qpdf", "hexyl",
+    "ghidra", "radare2", "rizin", "pwninit", "patchelf", "cutter", "gdb", "gef", "ltrace", "strace", "checksec", "upx", "nasm", "gcc", "gnumake", "ropgadget", "one_gadget", "imhex", "jadx", "apktool",
+    "binwalk", "foremost", "sleuthkit", "testdisk", "volatility3", "exiftool", "exiv2", "steghide", "stegseek", "zbar", "yara", "bulk_extractor", "stegsolve", "zsteg", "outguess", "sox", "multimon-ng", "pngcheck", "qpdf", "hexyl",
     "audacity", "sonic-visualiser", "cyberchef",
     "python3Packages.pwntools", "python3Packages.pycryptodome", "python3Packages.z3-solver", "python3Packages.requests", "python3Packages.scapy", "python3Packages.impacket",
+    "httpie", "nuclei", "subfinder", "httpx", "responder", "netexec", "evil-winrm", "kerbrute", "arp-scan", "ngrep",
+    "python3Packages.capstone", "python3Packages.ropper", "python3Packages.sympy", "python3Packages.gmpy2", "python3Packages.pyjwt",
     "seclists", "wordlists", "rockyou",
     "ripgrep", "jq", "tmux", "git"
   ],
   "dnf": [
-    "nmap", "wireshark", "tcpdump", "nmap-ncat", "socat", "openssl", "openvpn", "sqlmap", "gobuster", "nikto", "hydra", "john", "hashcat", "aircrack-ng",
-    "ghidra", "radare2", "gdb", "ltrace", "strace", "nasm", "gcc", "make", "binwalk", "foremost", "sleuthkit", "testdisk", "perl-Image-ExifTool", "steghide",
-    "zbar", "pngcheck", "qpdf", "audacity", "python3-pwntools", "python3-pycryptodomex", "python3-z3", "python3-requests", "python3-scapy", "ripgrep", "jq", "tmux", "git"
+    "nmap", "masscan", "wireshark", "wireshark-cli", "tcpdump", "tcpflow", "tcpreplay", "ngrep", "ettercap", "kismet", "arp-scan", "nmap-ncat", "socat", "openvpn", "proxychains-ng", "sshuttle", "tor",
+    "httpie", "whois", "bind-utils", "traceroute", "mtr", "iperf3", "telnet", "lftp", "samba-client", "openldap-clients", "net-snmp-utils", "freerdp", "remmina",
+    "gobuster", "ffuf", "whatweb", "sslscan", "testssl", "chromium",
+    "hydra", "medusa", "ncrack", "john", "hashcat", "ophcrack", "pdfcrack", "words",
+    "radare2", "rizin", "cutter-re", "gdb", "lldb", "valgrind", "ltrace", "strace", "checksec", "patchelf", "upx", "nasm", "yasm", "clang", "cmake", "imhex",
+    "qemu-user", "qemu-user-static", "wine", "mingw64-gcc", "java-latest-openjdk", "golang", "rust", "ruby", "rubygems", "ruby-devel", "php",
+    "binwalk", "foremost", "sleuthkit", "testdisk", "dc3dd", "ddrescue", "libewf", "ntfs-3g", "yara", "clamav", "mediainfo", "perl-Image-ExifTool", "exiv2", "python3-oletools", "pdfgrep", "mupdf", "sqlite", "sqlitebrowser", "unrar",
+    "steghide", "zbar", "pngcheck", "ImageMagick", "gimp", "sox", "audacity", "sonic-visualiser", "qsstv", "gnuradio", "hexyl", "xxd", "hexedit", "ghex", "bless",
+    "aircrack-ng", "reaver",
+    "python3-pip", "pipx", "python3-virtualenv", "python3-ipython", "python3-pwntools", "python3-capstone", "python3-unicorn", "python3-pyelftools", "python3-ROPGadget", "python3-pycryptodomex", "python3-gmpy2", "python3-sympy", "python3-numpy", "python3-z3", "z3", "pari-gp", "python3-pillow", "python3-requests", "python3-beautifulsoup4", "python3-scapy", "python3-impacket", "python3-paramiko", "python3-jwt", "python3-flask",
+    "age", "ripgrep", "tree", "parallel", "fzf"
+  ],
+  "apt": [
+    "nmap", "masscan", "wireshark", "wireshark-cli", "tcpdump", "tcpflow", "tcpreplay", "ngrep", "ettercap", "kismet", "arp-scan", "ncat", "socat", "openvpn", "proxychains4", "sshuttle", "tor", "httpie", "whois", "bind9-dnsutils", "traceroute", "mtr-tiny", "iperf3", "telnet", "lftp", "smbclient", "ldap-utils", "snmp", "freerdp3-x11", "remmina", "gobuster", "ffuf", "whatweb", "sslscan", "testssl.sh", "chromium", "hydra", "medusa", "ncrack", "john", "hashcat", "ophcrack", "pdfcrack", "wamerican", "radare2", "rizin", "cutter", "gdb", "lldb", "valgrind", "ltrace", "strace", "checksec", "patchelf", "upx", "nasm", "yasm", "clang", "cmake", "imhex", "qemu-user", "qemu-user-binfmt", "wine", "gcc-mingw-w64-x86-64", "default-jdk", "golang-go", "rustc", "ruby", "ruby-rubygems", "ruby-dev", "php-cli", "binwalk", "foremost", "sleuthkit", "testdisk", "dc3dd", "gddrescue", "ewf-tools", "ntfs-3g", "yara", "clamav", "mediainfo", "libimage-exiftool-perl", "exiv2", "python3-oletools", "pdfgrep", "mupdf-tools", "sqlite3", "sqlitebrowser", "unrar", "steghide", "zbar-tools", "pngcheck", "imagemagick", "gimp", "sox", "audacity", "sonic-visualiser", "qsstv", "gnuradio", "hexyl", "xxd", "hexedit", "ghex", "bless", "aircrack-ng", "reaver", "python3-pip", "pipx", "python3-venv", "ipython3", "python3-pwntools", "python3-capstone", "python3-unicorn", "python3-pyelftools", "python3-ropgadget", "python3-pycryptodome", "python3-gmpy2", "python3-sympy", "python3-numpy", "python3-z3", "z3", "pari-gp", "python3-pil", "python3-requests", "python3-bs4", "python3-scapy", "python3-impacket", "python3-paramiko", "python3-jwt", "python3-flask", "age", "ripgrep", "tree", "parallel", "fzf"
   ],
   "apk": [
     "nmap", "masscan", "wireshark", "tshark", "tcpdump", "netcat-openbsd", "socat", "openssl", "openvpn", "proxychains-ng", "tor", "mitmproxy", "sslscan", "nikto", "ffuf",

@@ -48,7 +48,7 @@ def windows_with_active(app):
     def run(argv, **kw):
         asked.append(argv)
         selector = argv[3]
-        return Done(0 if selector == r"app_id:^%s$" % app else 1)
+        return Done(0 if selector == "app_id:%s" % app else 1)
     labwc.active(windows, run)
     return windows, asked
 
@@ -67,7 +67,7 @@ class Parse(unittest.TestCase):
     def test_the_active_window_is_asked_of_wlrctl(self):
         windows, asked = windows_with_active("thunar")
         self.assertEqual([w["activated"] for w in windows], [False, True, False, False])
-        self.assertEqual(asked[0][:4], ["wlrctl", "toplevel", "find", r"app_id:^foot$"])
+        self.assertEqual(asked[0][:4], ["wlrctl", "toplevel", "find", "app_id:foot"])
         self.assertEqual(len(asked), 2)  # it stops at the one that has the keyboard
 
 
@@ -128,9 +128,9 @@ class Commands(unittest.TestCase):
         labwc.focus(labwc.address("org.gnome.Foo", "A (1) [x]"))
         labwc.close(labwc.address("foot", ""))
         self.assertEqual(self.calls[0][:3], ["wlrctl", "toplevel", "focus"])
-        self.assertEqual(self.calls[0][3], r"app_id:^org\.gnome\.Foo$")
-        self.assertEqual(self.calls[0][4], r"title:^A\ \(1\)\ \[x\]$")
-        self.assertEqual(self.calls[1], ["wlrctl", "toplevel", "close", "app_id:^foot$"])
+        self.assertEqual(self.calls[0][3], "app_id:org.gnome.Foo")
+        self.assertEqual(self.calls[0][4], "title:A (1) [x]")
+        self.assertEqual(self.calls[1], ["wlrctl", "toplevel", "close", "app_id:foot"])
 
     def test_no_app_no_call(self):
         labwc.focus("")
@@ -296,6 +296,33 @@ class Heap(unittest.TestCase):
         done = sh(script, "search", "htop", env=self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("apk search -v -d htop", self.calls())
+
+
+class BootFixes(unittest.TestCase):
+    def read(self, path):
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_sign_in_uses_a_login_with_pam(self):
+        self.assertIn("\nutil-linux-login\n", self.read("lite/packages.txt"))
+
+    def test_the_clock_comes_from_the_hardware(self):
+        lines = [l for l in self.read("lite/genapkovl-heap.sh").splitlines() if not l.startswith("#")]
+        self.assertIn("hwclock", "\n".join(lines))
+        self.assertNotIn("swclock", "\n".join(lines))
+
+    def test_no_installer_without_an_install_engine(self):
+        self.assertNotIn("heap-installer", self.read("lite/files/etc/xdg/labwc/autostart"))
+        self.assertNotIn("heap-installer", self.read("lite/install-files.sh"))
+
+    def test_the_browser_is_on_the_disc_but_not_installed_at_start(self):
+        world = self.read("lite/packages.txt").split()
+        extra = self.read("lite/packages-extra.txt").split()
+        for name in ("firefox", "webkit2gtk-6.0"):
+            self.assertNotIn(name, world)
+            self.assertIn(name, extra)
+        self.assertIn("packages-extra.txt", self.read("lite/mkimg.heap.sh"))
+        self.assertIn("MemTotal", self.read("lite/files/etc/local.d/30-heap-extras.start"))
 
 
 if __name__ == "__main__":

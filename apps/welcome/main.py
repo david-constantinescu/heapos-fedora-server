@@ -152,6 +152,7 @@ class Guide(Adw.ApplicationWindow):
 
         view = Adw.ToolbarView()
         header = Adw.HeaderBar()
+        header.add_css_class("keep")   # holds "Skip setup": not a mere title bar
         self.heading = Adw.WindowTitle(title="Welcome", subtitle="")
         header.set_title_widget(self.heading)
         header.pack_end(button("Skip setup", self.close,
